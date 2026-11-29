@@ -2518,71 +2518,282 @@ if(supportBtn) supportBtn.addEventListener('click',()=>{
 
 
 
-// ===== CHECKPOINT WALLET · secure Daraja backend integration =====
+// ===== CHECKPOINT WALLET · Firebase-authenticated Daraja STK integration =====
 (function initCheckpointWallet(){
-  const byId=id=>document.getElementById(id);
-  const notice=byId('walletNotice');
-  const apiBase=(document.documentElement.dataset.walletApi||'').replace(/\/$/,'');
-  const money=value=>'KSH '+(Number(value||0)).toLocaleString('en-KE',{minimumFractionDigits:2,maximumFractionDigits:2});
-  const username=()=>localStorage.getItem('savedUsername')||'';
-  function setNotice(message,isError=false){if(notice){notice.textContent=message;notice.style.color=isError?'#ffb3a8':'#aaa';}}
-  async function api(path,options={}){
-    if(!apiBase) throw new Error('This action is temporarily unavailable. Please try again later.');
-    const response=await fetch(apiBase+path,{credentials:'include',headers:{'Content-Type':'application/json',...(options.headers||{})},...options});
-    let data={};try{data=await response.json()}catch{}
-    if(!response.ok)throw new Error(data.message||'Wallet request failed ('+response.status+').');
+  'use strict';
+  const byId = id => document.getElementById(id);
+  const notice = byId('walletNotice');
+  const apiBase = (document.documentElement.dataset.walletApi || '').replace(/\/$/, '');
+  const money = value => 'KSH ' + (Number(value || 0)).toLocaleString('en-KE', {minimumFractionDigits:2, maximumFractionDigits:2});
+  const username = () => localStorage.getItem('savedUsername') || '';
+  let activeDepositId = null;
+  let pollCancelled = false;
+
+  function setNotice(message, isError=false){
+    if(notice){ notice.textContent = message; notice.style.color = isError ? '#ffb3a8' : '#aaa'; }
+  }
+
+  function getFirebaseUser(){
+    const auth = window.zyrazFirebase && window.zyrazFirebase.auth;
+    if(!auth) return Promise.reject(new Error('Firebase authentication is unavailable. Please reload and sign in again.'));
+    if(auth.currentUser) return Promise.resolve(auth.currentUser);
+    return new Promise((resolve, reject) => {
+      let unsubscribe = null;
+      const timer = setTimeout(() => {
+        if(unsubscribe) unsubscribe();
+        reject(new Error('Your login session is still loading. Please try again.'));
+      }, 15000);
+      unsubscribe = auth.onAuthStateChanged(user => {
+        clearTimeout(timer);
+        if(unsubscribe) unsubscribe();
+        if(user) resolve(user);
+        else reject(new Error('Please sign in before using your wallet.'));
+      }, error => {
+        clearTimeout(timer);
+        if(unsubscribe) unsubscribe();
+        reject(error || new Error('Could not verify your login session.'));
+      });
+    });
+  }
+
+  async function api(path, options={}){
+    if(!apiBase) throw new Error('Wallet backend URL is not configured.');
+    const user = await getFirebaseUser();
+    const idToken = await user.getIdToken();
+    const {headers: customHeaders={}, ...fetchOptions} = options;
+    const response = await fetch(apiBase + path, {
+      credentials: 'omit',
+      ...fetchOptions,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + idToken,
+        ...customHeaders
+      }
+    });
+    let data = {};
+    try { data = await response.json(); } catch {}
+    if(!response.ok) throw new Error(data.error || data.message || 'Wallet request failed (' + response.status + ').');
     return data;
   }
-  function askAmount(title){const raw=window.prompt(title+' (KSH):');if(raw===null)return null;const amount=Number(raw);if(!Number.isFinite(amount)||amount<=0||Math.round(amount*100)!==amount*100){setNotice('Enter a valid amount with up to two decimal places.',true);return null;}return amount;}
-  async function refreshWallet(){
-    if(!apiBase){const account=byId('walletAccountNumber');if(account)account.textContent=username()||'—';byId('walletStatus').textContent='—';return;}
-    try{
-      const data=await api('/api/wallet');
-      byId('walletAvailableBalance').textContent=Number(data.availableBalance||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-      byId('walletAccountNumber').textContent=data.walletNumber||username()||'—';
-      byId('walletTotalPaid').textContent=money(data.totalPaid);
-      byId('walletTransactionCount').textContent=String(data.transactionCount||0);
-      byId('walletStatus').textContent=data.status||'Up to date';
-      setNotice('Wallet balance loaded from the secure server.');
-    }catch(error){byId('walletStatus').textContent='—';setNotice('Wallet details are temporarily unavailable. Please try again later.',true);}
-  }
-  async function runAction(button,work){if(!button)return;button.disabled=true;try{await work()}catch(error){setNotice('This action is temporarily unavailable. Please try again later.',true)}finally{button.disabled=false}}
-  byId('walletTopUpBtn')?.addEventListener('click',()=>{
-    window.location.href='https://lipwa.link/3361/p/26kLStoh';
-  });
-  byId('walletWithdrawBtn')?.addEventListener('click',()=>runAction(byId('walletWithdrawBtn'),async()=>{
-    const amount=askAmount('Amount to withdraw');if(amount===null)return;
-    const phone=window.prompt('Enter the M-Pesa number to receive the withdrawal (e.g. 2547XXXXXXXX):');if(!phone)return;
-    if(!window.confirm('Request a withdrawal of '+money(amount)+' to '+phone+'?'))return;
-    const result=await api('/api/wallet/withdraw',{method:'POST',body:JSON.stringify({amount,phoneNumber:phone.trim()})});
-    setNotice(result.message||'Withdrawal request submitted. Check transaction history for its confirmed status.');await refreshWallet();
-  }));
-  byId('walletViewBtn')?.addEventListener('click',()=>runAction(byId('walletViewBtn'),async()=>{await refreshWallet();byId('checkpointWallet')?.scrollIntoView({behavior:'smooth',block:'center'});}));
-  const ledgerModal=byId('walletLedgerModal'),ledgerRows=byId('walletLedgerRows');
-  byId('walletLedgerClose')?.addEventListener('click',()=>{ledgerModal.hidden=true;});
-  ledgerModal?.addEventListener('click',e=>{if(e.target===ledgerModal)ledgerModal.hidden=true;});
-  byId('walletHistoryBtn')?.addEventListener('click',()=>runAction(byId('walletHistoryBtn'),async()=>{
-    ledgerRows.innerHTML='<p>Loading transactions…</p>';ledgerModal.hidden=false;
-    const data=await api('/api/wallet/transactions');const rows=Array.isArray(data.transactions)?data.transactions:[];
-    if(!rows.length){ledgerRows.innerHTML='<p>No transactions recorded yet.</p>';return;}
-    ledgerRows.innerHTML=rows.slice(0,50).map((t,i)=>`<div class="wallet-ledger-row"><div><strong>${String(t.type||'Transaction').replace(/[<>]/g,'')}</strong><small>${String(t.createdAt||'Date unavailable').replace(/[<>]/g,'')} · Ref: ${String(t.reference||t.transactionId||'—').replace(/[<>]/g,'')}</small></div><div><div class="wallet-ledger-amount">${money(t.amount)}</div><div class="wallet-ledger-status">${String(t.status||'Pending').replace(/[<>]/g,'')}</div><button class="wallet-receipt-btn" data-receipt="${i}">View receipt</button></div></div>`).join('');
-    ledgerRows.querySelectorAll('[data-receipt]').forEach(btn=>btn.addEventListener('click',()=>{const t=rows[Number(btn.dataset.receipt)];const receipt=`ZYRAZNET+ CHECKPOINT
-WALLET RECEIPT
-----------------------
-Type: ${t.type||'Transaction'}
-Amount: ${money(t.amount)}
-Status: ${t.status||'Pending'}
-Date: ${t.createdAt||'—'}
-Reference: ${t.reference||t.transactionId||'—'}
 
-This receipt reflects the transaction details returned by the wallet server.`;const w=window.open('','_blank');if(w){w.document.write('<pre style="font:16px monospace;white-space:pre-wrap;padding:24px">'+receipt.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</pre>');w.document.close();w.print();}}));
+  function askAmount(title){
+    const raw = window.prompt(title + ' (KSH):');
+    if(raw === null) return null;
+    const amount = Number(raw);
+    if(!Number.isInteger(amount) || amount < 1 || amount > 150000){
+      setNotice('Enter a whole-number amount between KSh 1 and KSh 150,000.', true);
+      return null;
+    }
+    return amount;
+  }
+
+  async function refreshWallet(silent=false){
+    if(!apiBase){
+      const account = byId('walletAccountNumber');
+      if(account) account.textContent = username() || '—';
+      if(byId('walletStatus')) byId('walletStatus').textContent = 'Backend unavailable';
+      return;
+    }
+    try{
+      const data = await api('/api/wallet');
+      if(byId('walletAvailableBalance')) byId('walletAvailableBalance').textContent = Number(data.availableBalance || 0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+      if(byId('walletAccountNumber')) byId('walletAccountNumber').textContent = data.walletNumber || username() || '—';
+      if(byId('walletTotalPaid')) byId('walletTotalPaid').textContent = money(data.totalPaid);
+      if(byId('walletTransactionCount')) byId('walletTransactionCount').textContent = String(data.transactionCount || 0);
+      if(byId('walletStatus')) byId('walletStatus').textContent = data.status || 'Up to date';
+      if(!silent) setNotice('Wallet balance loaded securely.');
+    }catch(error){
+      if(byId('walletStatus')) byId('walletStatus').textContent = 'Unavailable';
+      if(!silent) setNotice(error.message || 'Wallet details are temporarily unavailable.', true);
+    }
+  }
+
+  function createTopUpDialog(){
+    let dialog = byId('zyrazStkDialog');
+    if(dialog) return dialog;
+    dialog = document.createElement('div');
+    dialog.id = 'zyrazStkDialog';
+    dialog.setAttribute('role','dialog');
+    dialog.setAttribute('aria-modal','true');
+    dialog.setAttribute('aria-labelledby','zyrazStkTitle');
+    dialog.hidden = true;
+    dialog.innerHTML = `
+      <div class="zyraz-stk-card">
+        <button type="button" class="zyraz-stk-close" id="zyrazStkClose" aria-label="Close">×</button>
+        <div class="zyraz-stk-mark">M-PESA</div>
+        <h3 id="zyrazStkTitle">Top up your ZyrazNet wallet</h3>
+        <p class="zyraz-stk-subtitle">Enter the amount and M-Pesa number that should receive the payment prompt.</p>
+        <form id="zyrazStkForm" novalidate>
+          <label for="zyrazStkAmount">Amount (KSh)</label>
+          <input id="zyrazStkAmount" name="amount" type="number" min="1" max="150000" step="1" inputmode="numeric" placeholder="e.g. 500" required>
+          <label for="zyrazStkPhone">M-Pesa phone number</label>
+          <input id="zyrazStkPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0712345678 or 254712345678" required>
+          <p class="zyraz-stk-hint">A payment prompt will be sent to this number. Never share your M-Pesa PIN.</p>
+          <p id="zyrazStkMessage" class="zyraz-stk-message" role="status" aria-live="polite"></p>
+          <button id="zyrazStkSubmit" class="zyraz-stk-submit" type="submit">Send M-Pesa prompt</button>
+        </form>
+      </div>`;
+    const style = document.createElement('style');
+    style.id = 'zyraz-stk-styles';
+    style.textContent = `
+      #zyrazStkDialog{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.76);backdrop-filter:blur(7px)}
+      #zyrazStkDialog[hidden]{display:none!important}
+      .zyraz-stk-card{position:relative;width:min(100%,430px);padding:27px 23px 23px;border:1px solid rgba(216,178,46,.35);border-radius:20px;background:#10151d;color:#fff;box-shadow:0 24px 80px rgba(0,0,0,.48);font-family:inherit}
+      .zyraz-stk-close{position:absolute;right:13px;top:10px;border:0;background:transparent;color:#bbb;font-size:29px;cursor:pointer}
+      .zyraz-stk-mark{display:inline-block;padding:7px 11px;border-radius:8px;background:#087b45;color:#fff;font-weight:900;letter-spacing:.08em;font-size:.78rem}
+      .zyraz-stk-card h3{margin:16px 0 7px;color:#f5d45f;font-size:1.25rem}
+      .zyraz-stk-subtitle,.zyraz-stk-hint{color:#aeb7c4;font-size:.86rem;line-height:1.5}
+      .zyraz-stk-card label{display:block;margin:16px 0 7px;font-size:.84rem;font-weight:700;color:#e9edf4}
+      .zyraz-stk-card input{box-sizing:border-box;width:100%;padding:13px 14px;border:1px solid #394454;border-radius:10px;background:#1a2330;color:#fff;font:inherit;outline:none}
+      .zyraz-stk-card input:focus{border-color:#d8b22e;box-shadow:0 0 0 3px rgba(216,178,46,.14)}
+      .zyraz-stk-hint{margin:10px 0}
+      .zyraz-stk-message{min-height:22px;margin:10px 0;color:#f2d36a;font-size:.86rem;line-height:1.45}
+      .zyraz-stk-submit{width:100%;padding:14px;border:0;border-radius:10px;background:#d8b22e;color:#171717;font-weight:900;font-size:.96rem;cursor:pointer}
+      .zyraz-stk-submit:disabled{opacity:.6;cursor:wait}
+    `;
+    if(!byId('zyraz-stk-styles')) document.head.appendChild(style);
+    document.body.appendChild(dialog);
+    const close = () => { dialog.hidden = true; };
+    byId('zyrazStkClose').addEventListener('click',close);
+    dialog.addEventListener('click',e=>{ if(e.target===dialog) close(); });
+    document.addEventListener('keydown',e=>{ if(e.key==='Escape' && !dialog.hidden) close(); });
+    byId('zyrazStkForm').addEventListener('submit',submitTopUp);
+    return dialog;
+  }
+
+  function openTopUp(){
+    const dialog = createTopUpDialog();
+    const message = byId('zyrazStkMessage');
+    const form = byId('zyrazStkForm');
+    form.reset();
+    message.textContent = '';
+    dialog.hidden = false;
+    byId('zyrazStkAmount').focus();
+  }
+
+  async function checkDepositStatus(txId, messageNode){
+    const started = Date.now();
+    pollCancelled = false;
+    while(!pollCancelled && Date.now() - started < 90000){
+      await new Promise(resolve=>setTimeout(resolve,4000));
+      if(pollCancelled) return;
+      try{
+        const status = await api('/api/deposit/status?txId=' + encodeURIComponent(txId));
+        if(status.status === 'approved'){
+          messageNode.textContent = 'Payment confirmed. Your wallet has been credited.';
+          setNotice('M-Pesa payment confirmed. Wallet updated.');
+          await refreshWallet(true);
+          return;
+        }
+        if(status.status === 'failed'){
+          messageNode.textContent = status.failureReason || 'Payment was not completed. You can try again.';
+          setNotice('M-Pesa payment was not completed.', true);
+          return;
+        }
+        if(status.status === 'review_required'){
+          messageNode.textContent = 'Payment received but needs a manual check. Contact support with transaction ID ' + txId + '.';
+          setNotice('Payment requires review. Do not submit the same payment again.', true);
+          return;
+        }
+        messageNode.textContent = 'Waiting for M-Pesa confirmation…';
+      }catch(error){
+        messageNode.textContent = 'Payment prompt sent. Waiting for confirmation…';
+      }
+    }
+    if(!pollCancelled){
+      messageNode.textContent = 'Still awaiting confirmation. You can close this window; your wallet will update after the server verifies payment.';
+      setNotice('Payment is still processing. Do not pay again until you check the transaction status.');
+    }
+  }
+
+  async function submitTopUp(event){
+    event.preventDefault();
+    const form = byId('zyrazStkForm');
+    const submit = byId('zyrazStkSubmit');
+    const message = byId('zyrazStkMessage');
+    const amount = Number(byId('zyrazStkAmount').value);
+    const phone = byId('zyrazStkPhone').value.trim();
+    if(!Number.isInteger(amount) || amount < 1 || amount > 150000){
+      message.textContent = 'Enter a whole-number amount from KSh 1 to KSh 150,000.';
+      return;
+    }
+    if(!/^(?:\+?254|0)?[17]\d{8}$/.test(phone.replace(/[\s()-]/g,''))){
+      message.textContent = 'Enter a valid Kenyan mobile number, for example 0712345678.';
+      return;
+    }
+    submit.disabled = true;
+    submit.textContent = 'Connecting to M-Pesa…';
+    message.textContent = 'Authenticating your account and requesting the payment prompt…';
+    try{
+      const result = await api('/api/deposit/initiate',{
+        method:'POST',
+        body:JSON.stringify({amount,phone})
+      });
+      if(!result.ok || !result.txId) throw new Error(result.error || 'The payment request was not accepted.');
+      activeDepositId = result.txId;
+      message.textContent = result.message || 'M-Pesa prompt sent. Check your phone and complete the payment.';
+      submit.textContent = 'Prompt sent';
+      setNotice('M-Pesa prompt sent to ' + phone + '. Complete it on your phone.');
+      checkDepositStatus(result.txId,message);
+    }catch(error){
+      message.textContent = error.message || 'Could not start the M-Pesa payment. Please try again.';
+      setNotice(message.textContent,true);
+      submit.disabled = false;
+      submit.textContent = 'Send M-Pesa prompt';
+    }
+  }
+
+  async function runAction(button,work){
+    if(!button) return;
+    button.disabled = true;
+    try{ await work(); }
+    catch(error){ setNotice(error.message || 'This action is temporarily unavailable.',true); }
+    finally{ button.disabled = false; }
+  }
+
+  byId('walletTopUpBtn')?.addEventListener('click',()=>runAction(byId('walletTopUpBtn'),async()=>{
+    await getFirebaseUser();
+    openTopUp();
   }));
-  byId('walletPayFeesBtn')?.addEventListener('click',()=>runAction(byId('walletPayFeesBtn'),async()=>{
-    setNotice('Transfers are temporarily unavailable. Please try again later.',true);
+
+  // Withdrawals are deliberately not submitted: the current Worker has no withdrawal route.
+  byId('walletWithdrawBtn')?.addEventListener('click',()=>{
+    setNotice('Withdrawals are not enabled on the secure backend yet.',true);
+  });
+
+  byId('walletViewBtn')?.addEventListener('click',()=>runAction(byId('walletViewBtn'),async()=>{
+    await refreshWallet();
+    byId('checkpointWallet')?.scrollIntoView({behavior:'smooth',block:'center'});
   }));
-  // Allow the Account navigation to refresh the same wallet data used by the wallet card.
+
+  const ledgerModal = byId('walletLedgerModal');
+  const ledgerRows = byId('walletLedgerRows');
+  byId('walletLedgerClose')?.addEventListener('click',()=>{ if(ledgerModal) ledgerModal.hidden=true; });
+  ledgerModal?.addEventListener('click',e=>{ if(e.target===ledgerModal) ledgerModal.hidden=true; });
+  byId('walletHistoryBtn')?.addEventListener('click',()=>runAction(byId('walletHistoryBtn'),async()=>{
+    if(!ledgerRows || !ledgerModal) return;
+    ledgerRows.textContent = 'Loading transactions…';
+    ledgerModal.hidden = false;
+    const data = await api('/api/wallet/transactions');
+    const rows = Array.isArray(data.transactions) ? data.transactions : [];
+    if(!rows.length){ ledgerRows.textContent = 'No transactions recorded yet.'; return; }
+    ledgerRows.replaceChildren();
+    rows.slice(0,50).forEach(t=>{
+      const row = document.createElement('div'); row.className='wallet-ledger-row';
+      const left = document.createElement('div');
+      const type = document.createElement('strong'); type.textContent=t.type || 'Transaction';
+      const small = document.createElement('small'); small.textContent=(t.createdAt || 'Date unavailable') + ' · Ref: ' + (t.reference || t.transactionId || '—');
+      left.append(type,small);
+      const right = document.createElement('div');
+      const amount = document.createElement('div'); amount.className='wallet-ledger-amount'; amount.textContent=money(t.amount);
+      const status = document.createElement('div'); status.className='wallet-ledger-status'; status.textContent=t.status || 'Pending';
+      right.append(amount,status); row.append(left,right); ledgerRows.appendChild(row);
+    });
+  }));
+
+  byId('walletPayFeesBtn')?.addEventListener('click',()=>setNotice('Transfers are not enabled on the secure backend yet.',true));
   window.zyrazRefreshWallet = refreshWallet;
-  refreshWallet();
+  refreshWallet(true);
 })();
 
 
