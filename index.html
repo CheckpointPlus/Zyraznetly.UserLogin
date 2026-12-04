@@ -2790,6 +2790,7 @@ if(supportBtn) supportBtn.addEventListener('click',()=>{
     });
     setNotice(result.message || 'Withdrawal request submitted. Awaiting admin review.');
   }));
+  window.alert('Your withdrawal request has been submitted successfully! Please wait for admin review.');
 
   byId('walletViewBtn')?.addEventListener('click',()=>runAction(byId('walletViewBtn'),async()=>{
     await refreshWallet();
