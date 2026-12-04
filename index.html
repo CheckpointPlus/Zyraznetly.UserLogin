@@ -1372,6 +1372,11 @@ body.dark #closeAccountModal{background:#30384d;color:#fff}
           if(snap.exists) profile = snap.data() || {};
         } catch(profileError) { console.warn('Profile could not be loaded from Firestore:',profileError); }
 
+        if (String(profile.status || 'active').toLowerCase() === 'suspended') {
+          await window.zyrazFirebase.auth.signOut();
+          throw new Error('This account is suspended. Please contact ZyrazNet support.');
+        }
+
         const username = profile.username || user.displayName || email.split('@')[0];
         const savedPhoto = profile.photoURL || user.photoURL || localStorage.getItem('userPhoto') || 'https://via.placeholder.com/100';
         localStorage.setItem('savedFullName',profile.fullName || user.displayName || username);
@@ -3659,6 +3664,9 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
 #zyrazAdminWorkspace .zyraz-admin-user-details>div{min-width:0;padding:8px;border-radius:8px;background:rgba(255,255,255,.045)}
 #zyrazAdminWorkspace .zyraz-admin-user-details span{display:block;font-size:.7rem;opacity:.7;margin-bottom:3px}
 #zyrazAdminWorkspace .zyraz-admin-user-details strong{display:block;font-size:.78rem;overflow-wrap:anywhere}
+#zyrazAdminWorkspace .zyraz-admin-user-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+#zyrazAdminWorkspace .zyraz-admin-user-actions button{border:1px solid rgba(100,190,255,.35);background:#202b47;color:#f7f9ff;border-radius:8px;padding:8px 10px;font-size:.76rem}
+#zyrazAdminWorkspace .zyraz-admin-user-actions button:hover{background:#2d3b5e}
 @media(max-width:480px){#zyrazAdminWorkspace .zyraz-admin-user-details{grid-template-columns:1fr}}
 </style>
 
@@ -3786,6 +3794,67 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
     } catch (_) { return 'Not recorded'; }
   }
 
+  async function adminBackendRequest(path, payload) {
+    const base = (document.documentElement.dataset.walletApi || '').replace(/\/$/, '');
+    if (!base) throw new Error('Admin backend URL is not configured.');
+    if (!currentUser) throw new Error('Please sign in again.');
+    const idToken = await currentUser.getIdToken();
+    const response = await fetch(base + path, {
+      method: 'POST',
+      credentials: 'omit',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
+      body: JSON.stringify(payload)
+    });
+    let data = {};
+    try { data = await response.json(); } catch (_) {}
+    if (!response.ok) throw new Error(data.error || 'Admin request failed (' + response.status + ').');
+    return data;
+  }
+
+  async function adminWalletAction(uid, action) {
+    const title = action === 'credit' ? 'Amount to CREDIT' : action === 'debit' ? 'Amount to DEBIT' : 'New wallet balance';
+    const raw = window.prompt(title + ' in KSh (whole number):');
+    if (raw === null) return;
+    const amount = Number(raw.trim());
+    if (!Number.isSafeInteger(amount) || amount < 0 || amount > 15000000 || (action !== 'set' && amount < 1)) {
+      window.alert('Enter a valid whole-number amount. Credit/debit must be at least KSh 1.');
+      return;
+    }
+    const reason = window.prompt('Reason for this wallet adjustment (required):');
+    if (reason === null) return;
+    if (!reason.trim()) { window.alert('A reason is required.'); return; }
+    try {
+      const result = await adminBackendRequest('/api/admin/wallet/adjust', { uid, action, amount, reason: reason.trim() });
+      window.alert('Wallet updated. New balance: ' + formatMoney(result.balanceAfter));
+      await renderUserManagement(false);
+    } catch (error) { window.alert(error.message || 'Wallet adjustment failed.'); }
+  }
+
+  async function adminEditProfile(uid, profile) {
+    const fullName = window.prompt('Customer full name:', profile.fullName || '');
+    if (fullName === null) return;
+    const username = window.prompt('Customer username:', profile.username || '');
+    if (username === null) return;
+    const phone = window.prompt('Customer phone number:', profile.phone || '');
+    if (phone === null) return;
+    try {
+      await adminBackendRequest('/api/admin/user/update', { uid, fullName: fullName.trim(), username: username.trim(), phone: phone.trim() });
+      window.alert('Customer profile updated.');
+      await renderUserManagement(false);
+    } catch (error) { window.alert(error.message || 'Profile update failed.'); }
+  }
+
+  async function adminToggleStatus(uid, profile) {
+    const nextStatus = String(profile.status || '').toLowerCase() === 'suspended' ? 'active' : 'suspended';
+    const confirmed = window.confirm('Set this customer account status to ' + nextStatus.toUpperCase() + '?');
+    if (!confirmed) return;
+    try {
+      await adminBackendRequest('/api/admin/user/update', { uid, status: nextStatus });
+      window.alert('Customer status changed to ' + nextStatus + '.');
+      await renderUserManagement(false);
+    } catch (error) { window.alert(error.message || 'Status update failed.'); }
+  }
+
   function userText(parent, tag, value, className) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -3835,6 +3904,23 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
         item.append(key, val); details.appendChild(item);
       });
       card.appendChild(details);
+
+      const actions = document.createElement('div');
+      actions.className = 'zyraz-admin-user-actions';
+      const addAction = (label, handler, className) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        button.className = className || '';
+        button.addEventListener('click', handler);
+        actions.appendChild(button);
+      };
+      addAction('＋ Credit', () => adminWalletAction(uid, 'credit'));
+      addAction('− Debit', () => adminWalletAction(uid, 'debit'));
+      addAction('Set balance', () => adminWalletAction(uid, 'set'));
+      addAction('Edit profile', () => adminEditProfile(uid, u));
+      addAction(String(u.status || '').toLowerCase() === 'suspended' ? 'Restore account' : 'Suspend account', () => adminToggleStatus(uid, u));
+      card.appendChild(actions);
       list.appendChild(card);
     });
   }
