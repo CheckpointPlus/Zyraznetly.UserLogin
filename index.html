@@ -780,7 +780,7 @@ body.dark #closeAccountModal{background:#30384d;color:#fff}
       <div class="smart-hub-top"><div><span class="smart-eyebrow">⚡ SMART HUB</span><h3>Daily Mission Center</h3></div><div class="smart-level" id="smartLevel">LEVEL 1</div></div>
       <div class="smart-xp-row"><div><strong id="smartXp">0 XP</strong><small id="smartXpNext">0 / 100 XP to next level</small></div><div class="smart-streak"><span>🔥</span><strong id="smartStreak">0</strong><small>day streak</small></div></div>
       <div class="smart-xp-track"><span id="smartXpFill"></span></div>
-      <div class="smart-missions" id="smartMissions"><div class="smart-mission"><span>📅</span><div><strong>Visit your dashboard</strong><small>Check in for today's activity</small></div><button data-mission="visit">+10 XP</button></div><div class="smart-mission"><span>🎯</span><div><strong>Complete a daily goal</strong><small>Choose and finish one personal goal</small></div><button data-mission="goal">+25 XP</button></div><div class="smart-mission"><span>🚀</span><div><strong>Explore Checkpoint</strong><small>Use one of your dashboard actions</small></div><button data-mission="explore">+15 XP</button></div></div>
+      <div class="smart-missions" id="smartMissions"><div class="smart-mission"><span>📅</span><div><strong>Visit Checkpoint</strong><small>Open Checkpoint from this dashboard to earn today's XP</small></div><button data-mission="visit">+10 XP</button></div><div class="smart-mission"><span>🎯</span><div><strong>Complete a daily goal</strong><small>Choose and finish one personal goal</small></div><button data-mission="goal">+25 XP</button></div><div class="smart-mission"><span>🚀</span><div><strong>Explore Checkpoint</strong><small>Use one of your dashboard actions</small></div><button data-mission="explore">+15 XP</button></div></div>
       <div class="smart-insights"><div class="smart-notice-title">🔔 Smart notifications</div><p id="smartNotice">Your mission hub is ready. Complete missions to earn XP and build your streak.</p><div class="smart-achievement" id="smartAchievement">🏆 Your next milestone: reach Level 2</div></div>
     </section>
 
@@ -1934,6 +1934,8 @@ body.dark #closeAccountModal{background:#30384d;color:#fff}
       newBtn.addEventListener('click', function(ev) {
         ev.preventDefault();
         ev.stopPropagation();
+        // Count the Checkpoint launch click as the visit signal; the page cannot verify activity on the external site.
+        if (typeof window.zyrazCompleteSmartMission === 'function') window.zyrazCompleteSmartMission('visit');
 
         // Button center (precise, works on mobile/desktop/scroll)
         const rect = this.getBoundingClientRect();
@@ -2756,15 +2758,38 @@ if(supportBtn) supportBtn.addEventListener('click',()=>{
     finally{ button.disabled = false; }
   }
 
-  byId('walletTopUpBtn')?.addEventListener('click',()=>runAction(byId('walletTopUpBtn'),async()=>{
-    await getFirebaseUser();
-    openTopUp();
-  }));
-
-  // Withdrawals are deliberately not submitted: the current Worker has no withdrawal route.
-  byId('walletWithdrawBtn')?.addEventListener('click',()=>{
-    setNotice('Withdrawals are not enabled on the secure backend yet.',true);
+  const LIPWA_TOPUP_URL = 'https://lipwa.link/3361?amount=0.00&channel_id=3777&currency=KES&failed_url=&phone=&reference=&success_url=';
+  byId('walletTopUpBtn')?.addEventListener('click',()=>{
+    // Open the user's requested Lipwa checkout. The legacy Daraja code remains untouched and disconnected.
+    window.open(LIPWA_TOPUP_URL, '_blank', 'noopener,noreferrer');
   });
+
+  byId('walletWithdrawBtn')?.addEventListener('click',()=>runAction(byId('walletWithdrawBtn'),async()=>{
+    const rawAmount = window.prompt('Enter the withdrawal amount in KSh (whole number):');
+    if(rawAmount === null) return;
+    const amount = Number(String(rawAmount).trim());
+    if(!Number.isSafeInteger(amount) || amount < 1 || amount > 150000){
+      setNotice('Enter a whole-number withdrawal amount between KSh 1 and KSh 150,000.',true);
+      return;
+    }
+    const savedPhone = localStorage.getItem('savedPhone') || '';
+    const phone = window.prompt('Enter the M-Pesa number to receive the withdrawal:', savedPhone);
+    if(phone === null) return;
+    if(!/^(?:\+?254|0)?[17]\d{8}$/.test(phone.replace(/[\s()-]/g,''))){
+      setNotice('Enter a valid Kenyan M-Pesa number, for example 0712345678.',true);
+      return;
+    }
+    const balance = await api('/api/wallet');
+    if(amount > Number(balance.availableBalance || 0)){
+      setNotice('The requested amount is greater than your available wallet balance.',true);
+      return;
+    }
+    const result = await api('/api/withdrawals/request',{
+      method:'POST',
+      body:JSON.stringify({amount,phone})
+    });
+    setNotice(result.message || 'Withdrawal request submitted. Awaiting admin review.');
+  }));
 
   byId('walletViewBtn')?.addEventListener('click',()=>runAction(byId('walletViewBtn'),async()=>{
     await refreshWallet();
@@ -3638,7 +3663,7 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
 
 
 <script>
-(()=>{const key='zyrazSmartHubV1';let d;try{d=JSON.parse(localStorage.getItem(key)||'{}')}catch(e){d={}};const today=new Date().toISOString().slice(0,10);d.xp=Number(d.xp)||0;d.done=d.done||{};d.last=d.last||'';d.streak=Number(d.streak)||0;d.done[today]=d.done[today]||{};if(d.last!==today){const y=new Date();y.setDate(y.getDate()-1);const prev=y.toISOString().slice(0,10);d.streak=d.last===prev?d.streak+1:1;d.last=today;}const missions={visit:10,goal:25,explore:15};function save(){localStorage.setItem(key,JSON.stringify(d));render()}function render(){const xp=d.xp,level=Math.floor(xp/100)+1,within=xp%100;document.getElementById('smartXp').textContent=xp+' XP';document.getElementById('smartXpNext').textContent=within+' / 100 XP to next level';document.getElementById('smartLevel').textContent='LEVEL '+level;document.getElementById('smartXpFill').style.width=within+'%';document.getElementById('smartStreak').textContent=d.streak;document.getElementById('smartAchievement').textContent=level>1?'🏆 Level '+level+' unlocked — keep your momentum!':'🏆 Your next milestone: reach Level 2';document.getElementById('smartNotice').textContent=Object.keys(d.done[today]).length?'Nice work! '+Object.keys(d.done[today]).length+' mission(s) completed today. Keep your streak alive.':'Your mission hub is ready. Complete missions to earn XP and build your streak.';document.querySelectorAll('[data-mission]').forEach(b=>{const id=b.dataset.mission;b.disabled=!!d.done[today][id];b.textContent=b.disabled?'✓ Completed':'+'+missions[id]+' XP';});}document.querySelectorAll('[data-mission]').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.mission;if(d.done[today][id])return;d.done[today][id]=true;d.xp+=missions[id];save();}));render();})();
+(()=>{const key='zyrazSmartHubV1';let d;try{d=JSON.parse(localStorage.getItem(key)||'{}')}catch(e){d={}};const today=new Date().toISOString().slice(0,10);d.xp=Number(d.xp)||0;d.done=d.done||{};d.last=d.last||'';d.streak=Number(d.streak)||0;d.done[today]=d.done[today]||{};if(d.last!==today){const y=new Date();y.setDate(y.getDate()-1);const prev=y.toISOString().slice(0,10);d.streak=d.last===prev?d.streak+1:1;d.last=today;}const missions={visit:10,goal:25,explore:15};window.zyrazCompleteSmartMission=function(id){if(!missions[id]||d.done[today][id])return false;d.done[today][id]=true;d.xp+=missions[id];save();return true};function save(){localStorage.setItem(key,JSON.stringify(d));render()}function render(){const xp=d.xp,level=Math.floor(xp/100)+1,within=xp%100;document.getElementById('smartXp').textContent=xp+' XP';document.getElementById('smartXpNext').textContent=within+' / 100 XP to next level';document.getElementById('smartLevel').textContent='LEVEL '+level;document.getElementById('smartXpFill').style.width=within+'%';document.getElementById('smartStreak').textContent=d.streak;document.getElementById('smartAchievement').textContent=level>1?'🏆 Level '+level+' unlocked — keep your momentum!':'🏆 Your next milestone: reach Level 2';document.getElementById('smartNotice').textContent=Object.keys(d.done[today]).length?'Nice work! '+Object.keys(d.done[today]).length+' mission(s) completed today. Keep your streak alive.':'Your mission hub is ready. Complete missions to earn XP and build your streak.';document.querySelectorAll('[data-mission]').forEach(b=>{const id=b.dataset.mission;b.disabled=!!d.done[today][id];b.textContent=b.disabled?'✓ Completed':'+'+missions[id]+' XP';});}document.querySelectorAll('[data-mission]').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.mission;if(d.done[today][id])return;d.done[today][id]=true;d.xp+=missions[id];save();}));render();})();
 </script>
 
 <style id="zyraz-admin-integration-styles">
@@ -3679,6 +3704,7 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
     <nav aria-label="Admin tools">
       <button type="button" data-admin-workspace-tab="users">👥 Users</button>
       <button type="button" data-admin-workspace-tab="transactions">💳 Pending transactions</button>
+      <button type="button" data-admin-workspace-tab="withdrawals">↗ Withdrawal requests</button>
       <button type="button" data-admin-workspace-tab="announcements">📣 Announcements</button>
       <button type="button" data-admin-workspace-tab="audit">🧾 Activity</button>
     </nav>
@@ -3763,6 +3789,60 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
         note.className = 'zyraz-admin-muted';
         note.textContent = 'Approval and rejection are intentionally disabled here. Wallet changes must be processed by a server-side function that verifies the administrator.';
         workspaceBody.appendChild(note);
+      } else if (tab === 'withdrawals') {
+        workspaceTitle.textContent = '↗ Pending Withdrawal Requests';
+        const data = await adminBackendRequest('/api/admin/withdrawals', null, 'GET');
+        workspaceBody.replaceChildren();
+        const requests = Array.isArray(data.requests) ? data.requests : [];
+        if (!requests.length) return showMessage('There are no pending withdrawal requests.');
+        requests.forEach(request => {
+          const row = document.createElement('article');
+          row.className = 'zyraz-admin-row';
+          const title = document.createElement('strong');
+          title.textContent = formatMoney(request.amount) + ' · ' + (request.userName || request.userEmail || request.uid || 'Customer');
+          const details = document.createElement('div');
+          details.className = 'zyraz-admin-muted';
+          details.textContent = 'M-Pesa: ' + (request.phone || 'Not provided') + ' · Request: ' + request.id + ' · Submitted: ' + (request.createdAt || 'Date unavailable');
+          const note = document.createElement('p');
+          note.className = 'zyraz-admin-muted';
+          note.textContent = 'Approval debits the customer wallet. The M-Pesa payout itself must be sent manually; this Worker has no Daraja B2C payout integration.';
+          const actions = document.createElement('div');
+          actions.className = 'zyraz-admin-user-actions';
+          const approve = document.createElement('button');
+          approve.type = 'button';
+          approve.textContent = 'Approve & debit wallet';
+          approve.addEventListener('click', async () => {
+            if (!window.confirm('Approve this withdrawal and debit ' + formatMoney(request.amount) + ' from the customer wallet? You must then send the M-Pesa payout manually to ' + (request.phone || 'the supplied number') + '.')) return;
+            approve.disabled = true;
+            try {
+              const result = await adminBackendRequest('/api/admin/withdrawals/review', {requestId:request.id,action:'approve'});
+              window.alert(result.message || 'Withdrawal approved and wallet debited. Complete the M-Pesa payout manually.');
+              await loadAdminTab('withdrawals');
+            } catch(error) {
+              window.alert(error.message || 'Could not approve this withdrawal.');
+              approve.disabled = false;
+            }
+          });
+          const reject = document.createElement('button');
+          reject.type = 'button';
+          reject.textContent = 'Reject';
+          reject.addEventListener('click', async () => {
+            const reason = window.prompt('Reason for rejecting this withdrawal (optional):');
+            if (reason === null) return;
+            reject.disabled = true;
+            try {
+              const result = await adminBackendRequest('/api/admin/withdrawals/review', {requestId:request.id,action:'reject',reason:reason.trim()});
+              window.alert(result.message || 'Withdrawal request rejected.');
+              await loadAdminTab('withdrawals');
+            } catch(error) {
+              window.alert(error.message || 'Could not reject this withdrawal.');
+              reject.disabled = false;
+            }
+          });
+          actions.append(approve,reject);
+          row.append(title,details,note,actions);
+          workspaceBody.appendChild(row);
+        });
       } else if (tab === 'announcements') {
         workspaceTitle.textContent = '📣 Platform Announcements';
         showMessage('The announcement composer is not connected to a trusted publishing function yet. Publishing from browser code alone would not safely protect platform-wide notices.');
@@ -3794,16 +3874,16 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
     } catch (_) { return 'Not recorded'; }
   }
 
-  async function adminBackendRequest(path, payload) {
+  async function adminBackendRequest(path, payload, method='POST') {
     const base = (document.documentElement.dataset.walletApi || '').replace(/\/$/, '');
     if (!base) throw new Error('Admin backend URL is not configured.');
     if (!currentUser) throw new Error('Please sign in again.');
     const idToken = await currentUser.getIdToken();
     const response = await fetch(base + path, {
-      method: 'POST',
+      method,
       credentials: 'omit',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
-      body: JSON.stringify(payload)
+      ...(method === 'GET' ? {} : {body: JSON.stringify(payload || {})})
     });
     let data = {};
     try { data = await response.json(); } catch (_) {}
@@ -4062,7 +4142,7 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
 
     unsubscribeProfile = firebaseBridge.db.collection('users').doc(user.uid).onSnapshot(doc => {
       const profile = doc.exists ? (doc.data() || {}) : {};
-      currentAdmin = profile.role === 'admin';
+      currentAdmin = user.uid === 'AMDhqq9typUbhKf9nivySvrr1cj1';
       if (adminSection) adminSection.style.display = currentAdmin ? '' : 'none';
       if (!currentAdmin && workspace) workspace.style.display = 'none';
       document.documentElement.dataset.zyrazAdmin = currentAdmin ? 'true' : 'false';
