@@ -2789,9 +2789,9 @@ if(supportBtn) supportBtn.addEventListener('click',()=>{
       body:JSON.stringify({amount,phone})
     });
     setNotice(result.message || 'Withdrawal request submitted. Awaiting admin review.');
+    window.alert('Your withdrawal request has been submitted successfully! Please wait for admin review.');
   }));
-  window.alert('Your withdrawal request has been submitted successfully! Please wait for admin review.');
-
+  
   byId('walletViewBtn')?.addEventListener('click',()=>runAction(byId('walletViewBtn'),async()=>{
     await refreshWallet();
     byId('checkpointWallet')?.scrollIntoView({behavior:'smooth',block:'center'});
