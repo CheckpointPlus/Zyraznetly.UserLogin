@@ -1300,6 +1300,7 @@ body.dark #closeAccountModal{background:#30384d;color:#fff}
             uid:user.uid, fullName:name, username:username, email:email, phone:phone,
             photoURL:photoURL.startsWith('data:') ? '' : photoURL,
             walletBalance: 0,
+            walletInitialized: false,
             createdAt:firebase.firestore.FieldValue.serverTimestamp(),
             updatedAt:firebase.firestore.FieldValue.serverTimestamp()
           }, {merge:true}),
@@ -2696,14 +2697,19 @@ if(supportBtn) supportBtn.addEventListener('click',()=>{
           await refreshWallet(true);
           return;
         }
-        if(status.status === 'failed'){
-          messageNode.textContent = status.failureReason || 'Payment was not completed. You can try again.';
-          setNotice('M-Pesa payment was not completed.', true);
+        if(status.status === 'failed' || status.status === 'rejected'){
+          messageNode.textContent = status.failureReason || 'The payment was not approved. Contact support if you believe this is an error.';
+          setNotice('M-Pesa payment was not approved. No wallet credit was made.', true);
           return;
         }
         if(status.status === 'review_required'){
-          messageNode.textContent = 'Payment received but needs a manual check. Contact support with transaction ID ' + txId + '.';
-          setNotice('Payment requires review. Do not submit the same payment again.', true);
+          messageNode.textContent = 'M-Pesa reports a payment that needs an additional amount check. Your wallet has not been credited. Reference: ' + txId + '.';
+          setNotice('Payment requires additional review. Do not submit the same payment again.', true);
+          return;
+        }
+        if(status.status === 'awaiting_admin_approval'){
+          messageNode.textContent = 'M-Pesa payment verified. It is now waiting for administrator approval. Your wallet will be credited only after approval.';
+          setNotice('Payment verified and awaiting administrator approval.');
           return;
         }
         messageNode.textContent = 'Waiting for M-Pesa confirmation…';
@@ -3710,7 +3716,7 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
     </div>
     <nav aria-label="Admin tools">
       <button type="button" data-admin-workspace-tab="users">👥 Users</button>
-      <button type="button" data-admin-workspace-tab="transactions">💳 Pending transactions</button>
+      <button type="button" data-admin-workspace-tab="transactions">💳 M-Pesa deposit approvals</button>
       <button type="button" data-admin-workspace-tab="withdrawals">↗ Withdrawal requests</button>
       <button type="button" data-admin-workspace-tab="announcements">📣 Announcements</button>
       <button type="button" data-admin-workspace-tab="audit">🧾 Activity</button>
@@ -3783,19 +3789,52 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
         workspaceTitle.textContent = '👥 User Management';
         renderUserManagement();
       } else if (tab === 'transactions') {
-        workspaceTitle.textContent = '💳 Pending Transactions — read only';
-        const snap = await db.collection('transactions').where('status', '==', 'pending').limit(100).get();
+        workspaceTitle.textContent = '💳 Verified M-Pesa Deposits — Awaiting Approval';
+        const data = await adminBackendRequest('/api/admin/deposits', null, 'GET');
         workspaceBody.replaceChildren();
-        if (snap.empty) return showMessage('There are no pending transactions.');
-        snap.forEach(doc => {
-          const tx = doc.data() || {};
-          addRow(workspaceBody, (tx.type || 'Transaction').toUpperCase() + ' · ' + formatMoney(tx.amount),
-            [tx.userName || tx.userEmail || tx.uid || '', 'Reference: ' + (tx.reference || 'N/A'), 'Status: ' + (tx.status || 'unknown')].join(' · '));
+        const deposits = Array.isArray(data.deposits) ? data.deposits : [];
+        if (!deposits.length) return showMessage('There are no verified M-Pesa deposits awaiting approval.');
+        deposits.forEach(deposit => {
+          const row = document.createElement('article');
+          row.className = 'zyraz-admin-row';
+          const title = document.createElement('strong');
+          title.textContent = formatMoney(deposit.verifiedAmount || deposit.amount) + ' · ' + (deposit.userName || deposit.userEmail || deposit.uid || 'Customer');
+          const details = document.createElement('div');
+          details.className = 'zyraz-admin-muted';
+          details.textContent = 'Phone: ' + (deposit.phone || 'Not recorded') + ' · M-Pesa receipt: ' + (deposit.mpesaReceipt || 'Not recorded') + ' · Reference: ' + deposit.id;
+          const note = document.createElement('p');
+          note.className = 'zyraz-admin-muted';
+          note.textContent = deposit.status === 'review_required' ? 'The reported M-Pesa amount does not match the requested amount. Do not credit through normal approval; investigate and reject if necessary.' : 'Payment verification has succeeded. The wallet has NOT been credited. Approving this request is the only step that releases the funds.';
+          const actions = document.createElement('div');
+          actions.className = 'zyraz-admin-user-actions';
+          const approve = document.createElement('button');
+          approve.type = 'button'; approve.textContent = deposit.status === 'review_required' ? 'Amount check required' : 'Approve & credit wallet';
+          approve.disabled = deposit.status === 'review_required';
+          approve.addEventListener('click', async () => {
+            if (!window.confirm('Approve the verified M-Pesa payment of ' + formatMoney(deposit.verifiedAmount || deposit.amount) + ' and credit the customer wallet?')) return;
+            approve.disabled = true;
+            try {
+              const result = await adminBackendRequest('/api/admin/deposits/review', {txId:deposit.id,action:'approve'});
+              window.alert(result.message || 'Deposit approved and wallet credited.');
+              await loadAdminTab('transactions');
+            } catch(error) { window.alert(error.message || 'Could not approve this deposit.'); approve.disabled = false; }
+          });
+          const reject = document.createElement('button');
+          reject.type = 'button'; reject.textContent = 'Reject payment';
+          reject.addEventListener('click', async () => {
+            const reason = window.prompt('Reason for rejecting this deposit (optional):');
+            if (reason === null) return;
+            reject.disabled = true;
+            try {
+              const result = await adminBackendRequest('/api/admin/deposits/review', {txId:deposit.id,action:'reject',reason:reason.trim()});
+              window.alert(result.message || 'Deposit rejected.');
+              await loadAdminTab('transactions');
+            } catch(error) { window.alert(error.message || 'Could not reject this deposit.'); reject.disabled = false; }
+          });
+          actions.append(approve,reject);
+          row.append(title,details,note,actions);
+          workspaceBody.appendChild(row);
         });
-        const note = document.createElement('p');
-        note.className = 'zyraz-admin-muted';
-        note.textContent = 'Approval and rejection are intentionally disabled here. Wallet changes must be processed by a server-side function that verifies the administrator.';
-        workspaceBody.appendChild(note);
       } else if (tab === 'withdrawals') {
         workspaceTitle.textContent = '↗ Pending Withdrawal Requests';
         const data = await adminBackendRequest('/api/admin/withdrawals', null, 'GET');
@@ -4026,7 +4065,32 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
     search.setAttribute('aria-label', 'Filter users on this page');
     const refresh = document.createElement('button'); refresh.type = 'button';
     refresh.textContent = '↻ Refresh'; refresh.dataset.adminUsersAction = 'refresh';
-    toolbar.append(search, refresh);
+    const initializeWallets = document.createElement('button'); initializeWallets.type = 'button';
+    initializeWallets.textContent = 'Initialize all wallets to KSh 500';
+    initializeWallets.addEventListener('click', async () => {
+      const confirmed = window.confirm('This one-time operation will set EVERY existing user profile wallet balance to exactly KSh 500, replacing the current balance. It will not add KSh 500. Continue?');
+      if (!confirmed) return;
+      initializeWallets.disabled = true;
+      let total = 0;
+      try {
+        let done = false;
+        let batches = 0;
+        while (!done && batches < 10000) {
+          const result = await adminBackendRequest('/api/admin/wallet/initialize', {});
+          total = Number(result.processedTotal || total);
+          done = result.done === true;
+          batches++;
+          initializeWallets.textContent = done ? 'KSh 500 initialization complete' : 'Processing wallets… ' + total;
+        }
+        if (!done) throw new Error('The migration is still in progress. Press the button again to resume safely.');
+        window.alert('Wallet initialization complete. ' + total + ' user profiles now have exactly KSh 500.');
+        await renderUserManagement(false);
+      } catch (error) {
+        window.alert(error.message || 'Wallet initialization did not finish. You can safely resume it.');
+        initializeWallets.textContent = 'Resume KSh 500 wallet initialization';
+      } finally { initializeWallets.disabled = false; }
+    });
+    toolbar.append(search, refresh, initializeWallets);
     workspaceBody.appendChild(toolbar);
 
     const stats = document.createElement('div');
