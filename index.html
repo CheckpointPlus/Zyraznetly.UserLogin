@@ -3956,6 +3956,23 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
     } catch (error) { window.alert(error.message || 'Wallet adjustment failed.'); }
   }
 
+  async function adminEditTotalPaid(uid, profile) {
+    const current = Number(profile.totalPaid || 0);
+    const raw = window.prompt('Set TOTAL PAID for this customer in KSh (whole number):', String(current));
+    if (raw === null) return;
+    const amount = Number(raw.trim());
+    if (!Number.isSafeInteger(amount) || amount < 0 || amount > 15000000) {
+      window.alert('Enter a valid whole-number total paid between KSh 0 and KSh 15,000,000.');
+      return;
+    }
+    if (!window.confirm("Set this customer TOTAL PAID to " + formatMoney(amount) + "? This will not change their wallet balance.")) return;
+    try {
+      const result = await adminBackendRequest('/api/admin/user/total-paid', { uid, totalPaid: amount });
+      window.alert(result.message || 'Total paid updated successfully.');
+      await renderUserManagement(false);
+    } catch (error) { window.alert(error.message || 'Could not update total paid.'); }
+  }
+
   async function adminEditProfile(uid, profile) {
     const fullName = window.prompt('Customer full name:', profile.fullName || '');
     if (fullName === null) return;
@@ -4022,7 +4039,8 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
         ['Registered', formatUserDate(u.createdAt)],
         ['Role', u.role || 'user'],
         ['Status', u.status || 'Not set'],
-        ['Wallet balance', formatMoney(u.walletBalance)]
+        ['Wallet balance', formatMoney(u.walletBalance)],
+        ['TOTAL PAID', formatMoney(u.totalPaid)]
       ].forEach(([label, value]) => {
         const item = document.createElement('div');
         const key = document.createElement('span'); key.textContent = label;
@@ -4044,6 +4062,7 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
       addAction('＋ Credit', () => adminWalletAction(uid, 'credit'));
       addAction('− Debit', () => adminWalletAction(uid, 'debit'));
       addAction('Set balance', () => adminWalletAction(uid, 'set'));
+      addAction('Edit TOTAL PAID', () => adminEditTotalPaid(uid, u));
       addAction('Edit profile', () => adminEditProfile(uid, u));
       addAction(String(u.status || '').toLowerCase() === 'suspended' ? 'Restore account' : 'Suspend account', () => adminToggleStatus(uid, u));
       card.appendChild(actions);
