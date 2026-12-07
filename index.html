@@ -3880,6 +3880,7 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
   const workspaceBody = document.getElementById('zyrazAdminWorkspaceBody');
   const workspaceTitle = document.getElementById('zyrazAdminWorkspaceTitle');
   const closeButton = document.getElementById('zyrazAdminWorkspaceClose');
+  const ADMIN_UIDS = new Set(['AMDhqq9typUbhKf9nivySvrr1cj1', 'pezNiznrZAZIgTKd3sXxU9S5jl92']);
   let currentAdmin = false;
   let currentUser = null;
   let unsubscribeProfile = null;
@@ -4447,7 +4448,7 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
 
     unsubscribeProfile = firebaseBridge.db.collection('users').doc(user.uid).onSnapshot(doc => {
       const profile = doc.exists ? (doc.data() || {}) : {};
-      currentAdmin = user.uid === 'AMDhqq9typUbhKf9nivySvrr1cj1';
+      currentAdmin = ADMIN_UIDS.has(user.uid);
       if (adminSection) adminSection.style.display = currentAdmin ? '' : 'none';
       if (!currentAdmin && workspace) workspace.style.display = 'none';
       document.documentElement.dataset.zyrazAdmin = currentAdmin ? 'true' : 'false';
