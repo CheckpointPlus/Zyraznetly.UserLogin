@@ -1117,11 +1117,13 @@ body.dark #closeAccountModal{background:#30384d;color:#fff}
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-storage-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
   <script>
     (function(){
       const firebaseConfig = {
         apiKey: "AIzaSyBpng6caR7GwmqMaDejM8vIBp7L8QEP1EM",
         authDomain: "zyraznet-back-end.firebaseapp.com",
+        databaseURL: "https://zyraznet-back-end-default-rtdb.europe-west1.firebasedatabase.app",
         projectId: "zyraznet-back-end",
         storageBucket: "zyraznet-back-end.firebasestorage.app",
         messagingSenderId: "24450916658",
@@ -1132,10 +1134,11 @@ body.dark #closeAccountModal{background:#30384d;color:#fff}
         if(!firebase.apps.length) firebase.initializeApp(firebaseConfig);
         const auth = firebase.auth();
         const db = firebase.firestore();
+        const rtdb = firebase.database();
         let storage = null;
         try { storage = firebase.storage(); } catch(storageInitError) { console.warn('Firebase Storage is not configured/enabled yet.',storageInitError); }
         window.zyrazFirebase = {
-          auth, db, storage: storage || {ref(){throw new Error('Firebase Storage is not enabled for this project yet.');}},
+          auth, db, rtdb, clearPresence: stopUserPresence, storage: storage || {ref(){throw new Error('Firebase Storage is not enabled for this project yet.');}},
           authMessage(error) {
             const messages = {
               'auth/email-already-in-use':'That email already has an account. Please log in.',
@@ -1152,8 +1155,41 @@ body.dark #closeAccountModal{background:#30384d;color:#fff}
           }
         };
         auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(console.warn);
+        let presenceUid = null;
+        let connectedListener = null;
+        let activeConnectionRef = null;
+        let connectedRef = null;
+
+        function stopUserPresence() {
+          if (connectedRef && connectedListener) connectedRef.off('value', connectedListener);
+          connectedRef = null;
+          connectedListener = null;
+          const connectionToRemove = activeConnectionRef;
+          activeConnectionRef = null;
+          presenceUid = null;
+          if (!connectionToRemove) return Promise.resolve();
+          return connectionToRemove.onDisconnect().cancel().catch(() => {}).then(() => connectionToRemove.remove()).catch(error => {
+            console.warn('Could not clear the previous online-presence connection:', error);
+          });
+        }
+
         auth.onAuthStateChanged(user => {
           document.documentElement.dataset.firebaseAuth = user ? 'signed-in' : 'signed-out';
+          stopUserPresence();
+          if (!user) return;
+
+          presenceUid = user.uid;
+          connectedRef = rtdb.ref('.info/connected');
+          connectedListener = snapshot => {
+            if (snapshot.val() !== true || !presenceUid || presenceUid !== user.uid) return;
+            const connectionsRef = rtdb.ref('status/' + user.uid + '/connections');
+            const connectionRef = connectionsRef.push();
+            activeConnectionRef = connectionRef;
+            connectionRef.onDisconnect().remove().then(() => {
+              if (presenceUid === user.uid && activeConnectionRef === connectionRef) return connectionRef.set(true);
+            }).catch(error => console.error('Could not register online presence:', error));
+          };
+          connectedRef.on('value', connectedListener);
         });
       } catch(error) {
         console.error('Firebase initialization failed:',error);
@@ -1399,6 +1435,7 @@ body.dark #closeAccountModal{background:#30384d;color:#fff}
         } catch(profileError) { console.warn('Profile could not be loaded from Firestore:',profileError); }
 
         if (String(profile.status || 'active').toLowerCase() === 'suspended') {
+          if (window.zyrazFirebase.clearPresence) await window.zyrazFirebase.clearPresence();
           await window.zyrazFirebase.auth.signOut();
           throw new Error('This account is suspended. Please contact ZyrazNet support.');
         }
@@ -1911,6 +1948,7 @@ body.dark #closeAccountModal{background:#30384d;color:#fff}
         try {
           const auth = window.zyrazFirebase && window.zyrazFirebase.auth;
           if (!auth) throw new Error('Firebase Authentication is not available. Check your connection and try again.');
+          if (window.zyrazFirebase.clearPresence) await window.zyrazFirebase.clearPresence();
           await auth.signOut();
           closeAllModals();
           dashboardPage.style.display = 'none';
@@ -3819,6 +3857,7 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
     </div>
     <nav aria-label="Admin tools">
       <button type="button" data-admin-workspace-tab="users">👥 Users</button>
+      <button type="button" data-admin-workspace-tab="online">🟢 Online users</button>
       <button type="button" data-admin-workspace-tab="transactions">💳 M-Pesa deposit approvals</button>
       <button type="button" data-admin-workspace-tab="withdrawals">↗ Withdrawal requests</button>
       <button type="button" data-admin-workspace-tab="announcements">📣 Announcements</button>
@@ -3844,6 +3883,76 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
   let currentAdmin = false;
   let currentUser = null;
   let unsubscribeProfile = null;
+  let unsubscribePresence = null;
+
+  function stopPresenceMonitor() {
+    if (unsubscribePresence) { unsubscribePresence(); unsubscribePresence = null; }
+  }
+
+  function renderOnlineUsers() {
+    stopPresenceMonitor();
+    workspaceBody.replaceChildren();
+    workspaceTitle.textContent = '🟢 Live Online Users';
+
+    if (!firebaseBridge || !firebaseBridge.rtdb) {
+      showMessage('Realtime Database is not available. Check that its SDK is loaded and configured.', true);
+      return;
+    }
+
+    const summary = document.createElement('section');
+    summary.className = 'zyraz-admin-row';
+    summary.style.marginBottom = '12px';
+    const label = document.createElement('div');
+    label.className = 'zyraz-admin-muted';
+    label.textContent = 'Users currently connected';
+    const count = document.createElement('strong');
+    count.textContent = '…';
+    count.style.display = 'block';
+    count.style.fontSize = '2rem';
+    count.setAttribute('aria-live', 'polite');
+    summary.append(label, count);
+
+    const listTitle = document.createElement('h4');
+    listTitle.textContent = 'Connected account IDs';
+    listTitle.style.margin = '12px 0 8px';
+    const list = document.createElement('div');
+    list.className = 'zyraz-admin-muted';
+    list.textContent = 'Waiting for live presence data…';
+    workspaceBody.append(summary, listTitle, list);
+
+    const statusRef = firebaseBridge.rtdb.ref('status');
+    const handleStatus = snapshot => {
+      const online = [];
+      snapshot.forEach(userSnapshot => {
+        const value = userSnapshot.val() || {};
+        const connections = value.connections;
+        if (connections && typeof connections === 'object' && Object.keys(connections).length) {
+          online.push(userSnapshot.key);
+        }
+      });
+      online.sort();
+      count.textContent = String(online.length);
+      list.replaceChildren();
+      if (!online.length) {
+        list.textContent = 'No users are currently online.';
+        return;
+      }
+      online.forEach(uid => {
+        const item = document.createElement('div');
+        item.className = 'zyraz-admin-row';
+        item.style.margin = '6px 0';
+        item.textContent = uid;
+        list.appendChild(item);
+      });
+    };
+    const handleError = error => {
+      console.error('Online-user monitor failed:', error);
+      count.textContent = '—';
+      list.textContent = 'Could not read online-user data. Verify the published Realtime Database rules and admin UID.';
+    };
+    statusRef.on('value', handleStatus, handleError);
+    unsubscribePresence = () => statusRef.off('value', handleStatus);
+  }
 
   if (adminSection) adminSection.style.display = 'none';
 
@@ -3881,6 +3990,8 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
 
   async function loadAdminTab(tab) {
     if (!currentAdmin || !currentUser || !workspaceBody) return;
+    if (tab !== 'online') stopPresenceMonitor();
+    if (tab === 'online') { renderOnlineUsers(); return; }
     const db = firebaseBridge.db;
     workspaceBody.replaceChildren();
     const loading = document.createElement('p');
@@ -4299,9 +4410,9 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
     }
   }
 
-  if (closeButton) closeButton.addEventListener('click', () => { workspace.style.display = 'none'; });
+  if (closeButton) closeButton.addEventListener('click', () => { stopPresenceMonitor(); workspace.style.display = 'none'; });
   if (workspace) workspace.addEventListener('click', event => {
-    if (event.target === workspace) workspace.style.display = 'none';
+    if (event.target === workspace) { stopPresenceMonitor(); workspace.style.display = 'none'; }
     const tabButton = event.target.closest('[data-admin-workspace-tab]');
     if (tabButton) loadAdminTab(tabButton.dataset.adminWorkspaceTab);
   });
@@ -4325,6 +4436,7 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
   firebaseBridge.auth.onAuthStateChanged(user => {
     currentUser = user || null;
     currentAdmin = false;
+    stopPresenceMonitor();
     if (unsubscribeProfile) {
       unsubscribeProfile();
       unsubscribeProfile = null;
