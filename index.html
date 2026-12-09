@@ -1104,10 +1104,10 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
 
       <section class="account-feature-section" aria-labelledby="accountInviteTitle">
         <h3 id="accountInviteTitle">🎁 Refer / Invite</h3>
-        <p>Share your referral code with someone you invite.</p>
+        <p>Share your personal invitation link. Only people who create an account through your link will be recorded as your referrals.</p>
         <div class="account-referral-row">
           <code id="accountReferralCode">Loading…</code>
-          <button type="button" id="copyReferralCode">Copy code</button>
+          <button type="button" id="copyReferralCode">Copy invite link</button>
         </div>
         <small id="referralCopyStatus" role="status" aria-live="polite"></small>
       </section>
@@ -1350,6 +1350,9 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
     // ====================================================
     // SIGNUP / LOGIN / PASSWORD RESET - Firebase backend
     // ====================================================
+    // Preserve a referral only when the visitor arrives with a referral parameter in the actual site URL.
+    const incomingReferral = (() => { try { const value = new URLSearchParams(location.search).get('ref') || ''; return /^[A-Z0-9-]{4,40}$/i.test(value) ? value.toUpperCase() : ''; } catch (_) { return ''; } })();
+    if (incomingReferral) { try { localStorage.setItem('zyraznetPendingReferral', incomingReferral); } catch (_) {} }
     const signupBtn = document.getElementById('signupBtn');
     // A network request that never resolves should not leave the button spinning forever.
     const signupWithTimeout = (promise, step, ms = 25000) => Promise.race([
@@ -1422,6 +1425,23 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
           }, {merge:true}),
           signupStep
         );
+
+        // Referral attribution is confirmed by the authenticated Worker; never count a click alone.
+        const usedReferral = (() => { try { return localStorage.getItem('zyraznetPendingReferral') || ''; } catch (_) { return ''; } })();
+        if (usedReferral) {
+          try {
+            const apiBase = (document.documentElement.dataset.walletApi || '').replace(/\/$/, '');
+            if (!apiBase) throw new Error('Referral service is not configured.');
+            const idToken = await user.getIdToken();
+            const referralResponse = await fetch(apiBase + '/api/referrals/register', {method:'POST', credentials:'omit', headers:{'Content-Type':'application/json','Authorization':'Bearer '+idToken}, body:JSON.stringify({referralCode:usedReferral})});
+            const referralResult = await referralResponse.json().catch(()=>({}));
+            if (!referralResponse.ok) throw new Error(referralResult.error || 'Referral could not be confirmed.');
+            localStorage.removeItem('zyraznetPendingReferral');
+          } catch (referralError) {
+            console.warn('Referral attribution was not confirmed:', referralError);
+            showPopup('Account created. Your referral could not be confirmed automatically; contact support before requesting a referral reward.', 7000);
+          }
+        }
 
         localStorage.setItem('savedFullName',name);
         localStorage.setItem('savedPhone',phone);
@@ -3343,7 +3363,7 @@ body.dashboard-mode:not(.auth-light) #dashboardPage{background:rgba(20,25,43,.97
 #accountModal .account-feature-section>p{margin:7px 0 0;line-height:1.5;opacity:.82;font-size:.9rem}
 #accountModal .account-referral-row{display:flex;gap:8px;align-items:center;margin-top:10px}
 #accountModal #accountReferralCode{
-  flex:1;min-width:0;padding:11px;border-radius:10px;letter-spacing:.08em;
+  flex:1;min-width:0;padding:11px;border-radius:10px;letter-spacing:0!important;font-size:.72rem;text-align:left!important;
   background:rgba(20,25,43,.1);border:1px dashed rgba(80,170,230,.6);font-weight:800;
   text-align:center;overflow-wrap:anywhere
 }
@@ -3366,15 +3386,24 @@ body.dashboard-mode:not(.auth-light) #dashboardPage{background:rgba(20,25,43,.97
     const u=$('accountProfileDisplayUsername');if(u)u.textContent='@'+username;
     const e=$('accountProfileDisplayEmail');if(e)e.textContent=email;
   }
-  function referralCode(){
-    let code='';
-    try{code=localStorage.getItem('zyraznetReferralCode')||''}catch(_){}
-    if(!code){
-      const raw=(localStorage.getItem('savedUsername')||'USER').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,7)||'USER';
-      code='ZYRAZ-'+raw;
-      try{localStorage.setItem('zyraznetReferralCode',code)}catch(_){}
-    }
-    const el=$('accountReferralCode');if(el)el.textContent=code;
+  let currentReferralLink = '';
+  async function referralCode(){
+    const el=$('accountReferralCode'); if(el)el.textContent='Generating your personal link…';
+    const user = window.zyrazFirebase && window.zyrazFirebase.auth && window.zyrazFirebase.auth.currentUser;
+    if(!user){if(el)el.textContent='Sign in to generate your invite link';return;}
+    try{
+      const apiBase=(document.documentElement.dataset.walletApi||'').replace(/\/$/,'');
+      if(!apiBase)throw new Error('Referral service is not configured.');
+      const token=await user.getIdToken();
+      const response=await fetch(apiBase+'/api/referrals/link',{method:'GET',credentials:'omit',headers:{Authorization:'Bearer '+token}});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.error||'Could not create invite link.');
+      const code=String(data.referralCode||'');
+      if(!code)throw new Error('Referral code was not returned.');
+      currentReferralLink='https://checkpointplus.github.io/Zyraznetly.UserLogin/?ref='+encodeURIComponent(code);
+      if(el)el.textContent=currentReferralLink;
+      const status=$('referralCopyStatus');if(status)status.textContent='Your personal invitation link is ready.';
+    }catch(error){console.error('Referral link could not be loaded:',error);if(el)el.textContent='Invite link unavailable';const status=$('referralCopyStatus');if(status)status.textContent=error.message||'Please try again.';}
   }
   document.addEventListener('click',function(ev){
     if(ev.target.closest('[data-bottom-nav="account"],#myAccountBtn')){
@@ -3382,18 +3411,18 @@ body.dashboard-mode:not(.auth-light) #dashboardPage{background:rgba(20,25,43,.97
     }
   },true);
   $('copyReferralCode')?.addEventListener('click',async function(){
-    const code=$('accountReferralCode')?.textContent||'';
     const status=$('referralCopyStatus');
+    if(!currentReferralLink){if(status)status.textContent='Your invite link is not ready yet. Please wait or reopen Account Center.';return;}
     try{
-      if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(code);
+      if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(currentReferralLink);
       else{
-        const area=document.createElement('textarea');area.value=code;area.style.position='fixed';area.style.opacity='0';
+        const area=document.createElement('textarea');area.value=currentReferralLink;area.style.position='fixed';area.style.opacity='0';
         document.body.appendChild(area);area.select();
         if(!document.execCommand('copy'))throw new Error('copy failed');
         area.remove();
       }
-      if(status)status.textContent='Referral code copied.';
-    }catch(_){if(status)status.textContent='Copy was unavailable. Please select and copy the code.'}
+      if(status)status.textContent='Personal invitation link copied. Share this link with your invitee.';
+    }catch(_){if(status)status.textContent='Copy was unavailable. Please select and copy your invitation link.'}
   });
   $('accountHelpFaqBtn')?.addEventListener('click',function(){
     $('accountFaqTitle')?.scrollIntoView({behavior:'smooth',block:'start'});
@@ -3993,6 +4022,7 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
     </div>
     <nav aria-label="Admin tools">
       <button type="button" data-admin-workspace-tab="users">👥 Users</button>
+      <button type="button" data-admin-workspace-tab="referrals">🎁 Referral Management</button>
       <button type="button" data-admin-workspace-tab="online">🟢 Online users</button>
       <button type="button" data-admin-workspace-tab="transactions">💳 M-Pesa deposit approvals</button>
       <button type="button" data-admin-workspace-tab="withdrawals">↗ Withdrawal requests</button>
@@ -4138,6 +4168,39 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
       if (tab === 'users') {
         workspaceTitle.textContent = '👥 User Management';
         renderUserManagement();
+      } else if (tab === 'referrals') {
+        workspaceTitle.textContent = '🎁 Referral Management';
+        const data = await adminBackendRequest('/api/admin/referrals', null, 'GET');
+        const referrals = Array.isArray(data.referrals) ? data.referrals : [];
+        workspaceBody.replaceChildren();
+        const intro=document.createElement('p');intro.className='zyraz-admin-muted';intro.textContent='Search an inviter by name, username, email or account ID. Only registrations confirmed through a valid personal invitation link appear here.';
+        const search=document.createElement('input');search.type='search';search.placeholder='Search member to reward…';search.setAttribute('aria-label','Search referring member');search.style.cssText='width:100%;padding:11px;border-radius:10px;border:1px solid rgba(120,160,255,.35);margin:10px 0;background:rgba(20,30,55,.35);color:inherit';
+        const summary=document.createElement('p');summary.className='zyraz-admin-muted';
+        const list=document.createElement('div');
+        const render=()=>{
+          const q=search.value.trim().toLowerCase();
+          const grouped=new Map();
+          (Array.isArray(data.members)?data.members:[]).forEach(member=>{const key=member.uid||'';if(key)grouped.set(key,{inviter:member,uid:key,items:[]});});
+          referrals.forEach(r=>{const key=r.referrerUid||'';if(!key)return;if(!grouped.has(key))grouped.set(key,{inviter:r.referrer||{},uid:key,items:[]});grouped.get(key).items.push(r);});
+          const rows=[...grouped.values()].filter(g=>[g.inviter.fullName,g.inviter.username,g.inviter.email,g.uid].join(' ').toLowerCase().includes(q));
+          summary.textContent=rows.length+' member account(s) found · '+referrals.length+' confirmed registration(s) total';list.replaceChildren();
+          if(!rows.length){const empty=document.createElement('p');empty.className='zyraz-admin-muted';empty.textContent=q?'No member matches that search.':'No registered members were returned.';list.appendChild(empty);return;}
+          rows.sort((a,b)=>b.items.length-a.items.length).forEach(g=>{
+            const card=document.createElement('section');card.className='zyraz-admin-row';
+            const h=document.createElement('strong');h.textContent=(g.inviter.fullName||g.inviter.username||'Member')+' · '+g.items.length+' invited member(s)';
+            const meta=document.createElement('div');meta.className='zyraz-admin-muted';meta.textContent='@'+(g.inviter.username||'—')+' · '+(g.inviter.email||'')+' · UID: '+g.uid;
+            card.append(h,meta);
+            if(!g.items.length){const none=document.createElement('div');none.className='zyraz-admin-muted';none.textContent='No confirmed referrals yet.';none.style.marginTop='7px';card.appendChild(none);}
+            g.items.sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))).forEach(r=>{
+              const invitee=r.invitee||{};const detail=document.createElement('div');detail.style.cssText='margin:9px 0 0 10px;padding:8px;border-left:2px solid rgba(0,191,255,.5)';
+              const name=document.createElement('strong');name.textContent=(invitee.fullName||invitee.username||'New member')+' · '+(invitee.username?'@'+invitee.username:'');
+              const progress=document.createElement('div');progress.className='zyraz-admin-muted';progress.textContent=(invitee.email||'')+' · Joined: '+(r.createdAt?new Date(r.createdAt).toLocaleDateString('en-KE'):'Not recorded')+' · Tasks: '+(r.taskProgress?.total||0)+' total, '+(r.taskProgress?.approved||0)+' approved, '+(r.taskProgress?.pending||0)+' pending/in progress';
+              detail.append(name,progress);card.appendChild(detail);
+            });
+            list.appendChild(card);
+          });
+        };
+        search.addEventListener('input',render);workspaceBody.append(intro,search,summary,list);render();
       } else if (tab === 'transactions') {
         workspaceTitle.textContent = '💳 Verified M-Pesa Deposits — Awaiting Approval';
         const data = await adminBackendRequest('/api/admin/deposits', null, 'GET');
