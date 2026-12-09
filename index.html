@@ -1192,6 +1192,19 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
         const auth = firebase.auth();
         const db = firebase.firestore();
         const rtdb = firebase.database();
+
+        // Google Analytics was configured in the Firebase app (measurementId),
+        // but its browser SDK was not loaded/initialized in the previous HTML.
+        let analytics = null;
+        try {
+          if (firebase.analytics && firebaseConfig.measurementId) {
+            analytics = firebase.analytics();
+            console.info('Firebase Analytics initialized.');
+          }
+        } catch (analyticsError) {
+          console.warn('Firebase Analytics could not initialize in this browser:', analyticsError);
+        }
+
         let storage = null;
         try { storage = firebase.storage(); } catch(storageInitError) { console.warn('Firebase Storage is not configured/enabled yet.',storageInitError); }
         window.zyrazFirebase = {
@@ -1212,18 +1225,6 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
           }
         };
         auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(console.warn);
-
-        // Google Analytics was configured in the Firebase app (measurementId),
-        // but its browser SDK was not loaded/initialized in the previous HTML.
-        let analytics = null;
-        try {
-          if (firebase.analytics && firebaseConfig.measurementId) {
-            analytics = firebase.analytics();
-            console.info('Firebase Analytics initialized.');
-          }
-        } catch (analyticsError) {
-          console.warn('Firebase Analytics could not initialize in this browser:', analyticsError);
-        }
 
         const PRESENCE_HEARTBEAT_MS = 25000;
         let presenceUid = null;
