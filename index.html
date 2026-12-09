@@ -1113,6 +1113,15 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
         <small id="referralCopyStatus" role="status" aria-live="polite"></small>
       </section>
 
+      <section class="account-feature-section" id="accountInvitedMembers" aria-labelledby="accountInvitedMembersTitle">
+        <h3 id="accountInvitedMembersTitle">👥 Invited Members</h3>
+        <p>Members who successfully created an account using your personal invitation link.</p>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border-radius:12px;background:rgba(20,25,43,.10);border:1px solid rgba(80,170,230,.28)">
+          <span>Confirmed invited members</span><strong id="accountInvitedMembersCount" style="font-size:1.35rem">—</strong>
+        </div>
+        <small id="accountInvitedMembersStatus" role="status" aria-live="polite"></small>
+      </section>
+
       <section class="account-feature-section" id="accountHelpCenter" aria-labelledby="accountHelpTitle">
         <h3 id="accountHelpTitle">🛟 Help Center</h3>
         <p>Need help? Check the FAQs above first. For account, wallet or technical issues, use the Contact Support option in the dashboard navigation.</p>
@@ -3372,12 +3381,14 @@ body.dashboard-mode:not(.auth-light) #dashboardPage{background:rgba(20,25,43,.97
   border:0;border-radius:10px;padding:11px 13px;background:linear-gradient(90deg,#087fba,#6255c8);
   color:#fff;font-weight:700;cursor:pointer
 }
-#accountModal #shareReferralLink{display:block;width:100%;margin-top:10px}
+#accountModal #shareReferralLink{display:block;width:100%;margin:10px 0 0;background:linear-gradient(90deg,#087fba,#6255c8)}
 #accountModal #referralCopyStatus{display:block;min-height:1.2em;margin-top:6px;opacity:.8}
+#accountModal #accountInvitedMembersStatus{display:block;min-height:1.2em;margin-top:6px;opacity:.78}
 </style>
 <script id="zyraznet-account-feature-behavior">
 (function(){
   const $=id=>document.getElementById(id);
+  const CHECKPOINT_URL='https://checkpointplus.github.io/Zyraznetly.UserLogin/';
   function refreshAccountProfile(){
     const name=localStorage.getItem('savedFullName')||localStorage.getItem('savedUsername')||'Your account';
     const username=localStorage.getItem('savedUsername')||'username';
@@ -3388,67 +3399,100 @@ body.dashboard-mode:not(.auth-light) #dashboardPage{background:rgba(20,25,43,.97
     const u=$('accountProfileDisplayUsername');if(u)u.textContent='@'+username;
     const e=$('accountProfileDisplayEmail');if(e)e.textContent=email;
   }
-  let currentReferralLink = '';
+  let currentReferralLink='', currentReferralCode='', currentReferralUsername='';
+  let referralLoadPromise=null;
+  function getCurrentUser(){return window.zyrazFirebase&&window.zyrazFirebase.auth&&window.zyrazFirebase.auth.currentUser;}
+  function apiBase(){return (document.documentElement.dataset.walletApi||'').replace(/\/$/,'');}
   async function referralCode(){
-    const el=$('accountReferralCode'); if(el)el.textContent='Generating your personal link…';
-    const user = window.zyrazFirebase && window.zyrazFirebase.auth && window.zyrazFirebase.auth.currentUser;
-    if(!user){if(el)el.textContent='Sign in to generate your invite link';return;}
-    try{
-      const apiBase=(document.documentElement.dataset.walletApi||'').replace(/\/$/,'');
-      if(!apiBase)throw new Error('Referral service is not configured.');
-      const token=await user.getIdToken();
-      const response=await fetch(apiBase+'/api/referrals/link',{method:'GET',credentials:'omit',headers:{Authorization:'Bearer '+token}});
-      const data=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(data.error||'Could not create invite link.');
-      const code=String(data.referralCode||'');
-      if(!code)throw new Error('Referral code was not returned.');
-      currentReferralLink='https://checkpointplus.github.io/Zyraznetly.UserLogin/?ref='+encodeURIComponent(code);
-      if(el)el.textContent=currentReferralLink;
-      const status=$('referralCopyStatus');if(status)status.textContent='Your personal invitation link is ready.';
-    }catch(error){console.error('Referral link could not be loaded:',error);if(el)el.textContent='Invite link unavailable';const status=$('referralCopyStatus');if(status)status.textContent=error.message||'Please try again.';}
+    if(referralLoadPromise)return referralLoadPromise;
+    referralLoadPromise=(async()=>{
+      const el=$('accountReferralCode');if(el)el.textContent='Generating your personal link…';
+      const user=getCurrentUser();
+      if(!user){if(el)el.textContent='Sign in to generate your invite link';return false;}
+      try{
+        const base=apiBase();if(!base)throw new Error('Referral service is not configured.');
+        const token=await user.getIdToken();
+        const response=await fetch(base+'/api/referrals/link',{method:'GET',credentials:'omit',headers:{Authorization:'Bearer '+token}});
+        const data=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(data.error||'Could not create invite link.');
+        const code=String(data.referralCode||'').trim();if(!code)throw new Error('Referral code was not returned.');
+        currentReferralCode=code;
+        currentReferralUsername=String(data.username||localStorage.getItem('savedUsername')||'Checkpoint member').trim();
+        currentReferralLink=CHECKPOINT_URL+'?ref='+encodeURIComponent(code);
+        if(el)el.textContent=currentReferralLink;
+        const status=$('referralCopyStatus');if(status)status.textContent='Your personal invitation link is ready.';
+        return true;
+      }catch(error){
+        console.error('Referral link could not be loaded:',error);
+        if(el)el.textContent='Invite link unavailable';
+        const status=$('referralCopyStatus');if(status)status.textContent=error.message||'Please try again.';
+        return false;
+      }finally{referralLoadPromise=null;}
+    })();
+    return referralLoadPromise;
   }
-  document.addEventListener('click',function(ev){
-    if(ev.target.closest('[data-bottom-nav="account"],#myAccountBtn')){
-      setTimeout(()=>{refreshAccountProfile();referralCode()},0);
+  function invitationMessage(){
+    const username=currentReferralUsername||localStorage.getItem('savedUsername')||'Checkpoint member';
+    return '👉 Receive KSh 100 reward when you join Checkpoint 👈\n\nJoin using my personal invitation link:\n'+currentReferralLink+'\n\nInvited by: @'+username+'\nMy unique referral code: '+currentReferralCode;
+  }
+  async function copyText(text){
+    if(navigator.clipboard&&window.isSecureContext){
+      try{await navigator.clipboard.writeText(text);return true;}catch(_){}
     }
+    const area=document.createElement('textarea');area.value=text;area.setAttribute('readonly','');
+    area.style.position='fixed';area.style.left='-9999px';area.style.top='0';
+    document.body.appendChild(area);area.focus();area.select();area.setSelectionRange(0,area.value.length);
+    let copied=false;try{copied=document.execCommand('copy');}finally{area.remove();}
+    if(!copied)throw new Error('Copy is not available in this browser.');
+    return true;
+  }
+  async function refreshInvitedMembersCount(){
+    const countEl=$('accountInvitedMembersCount'),statusEl=$('accountInvitedMembersStatus');
+    if(countEl)countEl.textContent='…';
+    const user=getCurrentUser();if(!user){if(countEl)countEl.textContent='0';if(statusEl)statusEl.textContent='Sign in to view your invited members.';return;}
+    try{
+      const base=apiBase();if(!base)throw new Error('Referral service is not configured.');
+      const token=await user.getIdToken();
+      const response=await fetch(base+'/api/referrals/mine',{method:'GET',credentials:'omit',headers:{Authorization:'Bearer '+token}});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.error||'Could not load invited members.');
+      if(countEl)countEl.textContent=String(Number(data.count)||0);
+      if(statusEl)statusEl.textContent='Only confirmed registrations through your invitation link are counted.';
+    }catch(error){
+      console.error('Invited member count could not be loaded:',error);
+      if(countEl)countEl.textContent='—';
+      if(statusEl)statusEl.textContent=error.message||'Could not load your invited members.';
+    }
+  }
+  function refreshAccountData(){refreshAccountProfile();referralCode();refreshInvitedMembersCount();}
+  document.addEventListener('click',function(ev){
+    if(ev.target.closest('[data-bottom-nav="account"],#myAccountBtn'))setTimeout(refreshAccountData,0);
   },true);
   $('shareReferralLink')?.addEventListener('click',async function(){
     const status=$('referralCopyStatus');
-    if(!currentReferralLink){if(status)status.textContent='Your invite link is not ready yet. Please wait or reopen Account Center.';return;}
-    const shareData={title:'Join ZyrazNet+ Checkpoint',text:'Join me on ZyrazNet+ Checkpoint using my personal invitation link:',url:currentReferralLink};
-    try{
-      if(navigator.share){await navigator.share(shareData);if(status)status.textContent='Your invitation link is ready to share.';}
-      else if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(currentReferralLink);if(status)status.textContent='Sharing is not supported on this browser. Your invitation link has been copied.';}
-      else{
-        const area=document.createElement('textarea');area.value=currentReferralLink;area.style.position='fixed';area.style.opacity='0';
-        document.body.appendChild(area);area.select();
-        if(!document.execCommand('copy'))throw new Error('copy failed');
-        area.remove();if(status)status.textContent='Sharing is not supported on this browser. Your invitation link has been copied.';
-      }
-    }catch(error){if(error&&error.name==='AbortError')return;if(status)status.textContent='Could not open sharing. Please use Copy invite link below.';}
+    if(!currentReferralLink){
+      if(status)status.textContent='Preparing your personal link. Please tap Share link again in a moment.';
+      await referralCode();return;
+    }
+    const message=invitationMessage();
+    const isMobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent||'');
+    // Do not invoke Web Share on desktop: some desktop implementations can hang the browser.
+    if(isMobile&&typeof navigator.share==='function'){
+      try{await navigator.share({title:'Join ZyrazNet+ Checkpoint',text:message});if(status)status.textContent='Invitation shared successfully.';return;}
+      catch(error){if(error&&error.name==='AbortError')return;console.warn('Native sharing unavailable; copying invitation instead.',error);}
+    }
+    try{await copyText(message);if(status)status.textContent=isMobile?'Your full invitation message has been copied. Open WhatsApp and paste it.':'Your full invitation message has been copied. Paste it into WhatsApp or another app.';}
+    catch(error){if(status)status.textContent='Sharing and copying are unavailable here. Please use Copy invite link below.';}
   });
   $('copyReferralCode')?.addEventListener('click',async function(){
     const status=$('referralCopyStatus');
-    if(!currentReferralLink){if(status)status.textContent='Your invite link is not ready yet. Please wait or reopen Account Center.';return;}
-    try{
-      if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(currentReferralLink);
-      else{
-        const area=document.createElement('textarea');area.value=currentReferralLink;area.style.position='fixed';area.style.opacity='0';
-        document.body.appendChild(area);area.select();
-        if(!document.execCommand('copy'))throw new Error('copy failed');
-        area.remove();
-      }
-      if(status)status.textContent='Personal invitation link copied. Share this link with your invitee.';
-    }catch(_){if(status)status.textContent='Copy was unavailable. Please select and copy your invitation link.'}
+    if(!currentReferralLink){if(status)status.textContent='Preparing your personal link. Please wait and tap Copy invite link again.';await referralCode();return;}
+    try{await copyText(invitationMessage());if(status)status.textContent='Your invitation message, link and unique referral code have been copied.';}
+    catch(_){if(status)status.textContent='Copy was unavailable. Please select and copy your invitation link.';}
   });
-  $('accountHelpFaqBtn')?.addEventListener('click',function(){
-    $('accountFaqTitle')?.scrollIntoView({behavior:'smooth',block:'start'});
-  });
-  $('accountPhotoInput')?.addEventListener('change',function(){
-    setTimeout(refreshAccountProfile,250);
-  });
-  refreshAccountProfile();
-  referralCode();
+  $('accountHelpFaqBtn')?.addEventListener('click',function(){$('accountFaqTitle')?.scrollIntoView({behavior:'smooth',block:'start'});});
+  $('accountPhotoInput')?.addEventListener('change',function(){setTimeout(refreshAccountProfile,250);});
+  refreshAccountData();
 })();
 </script>
 
