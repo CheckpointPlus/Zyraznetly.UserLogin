@@ -1105,6 +1105,7 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
       <section class="account-feature-section" aria-labelledby="accountInviteTitle">
         <h3 id="accountInviteTitle">🎁 Refer / Invite</h3>
         <p>Share your personal invitation link. Only people who create an account through your link will be recorded as your referrals.</p>
+        <button type="button" id="shareReferralLink">Share link</button>
         <div class="account-referral-row">
           <code id="accountReferralCode">Loading…</code>
           <button type="button" id="copyReferralCode">Copy invite link</button>
@@ -3367,10 +3368,11 @@ body.dashboard-mode:not(.auth-light) #dashboardPage{background:rgba(20,25,43,.97
   background:rgba(20,25,43,.1);border:1px dashed rgba(80,170,230,.6);font-weight:800;
   text-align:center;overflow-wrap:anywhere
 }
-#accountModal #copyReferralCode,#accountModal .account-help-button{
+#accountModal #copyReferralCode,#accountModal #shareReferralLink,#accountModal .account-help-button{
   border:0;border-radius:10px;padding:11px 13px;background:linear-gradient(90deg,#087fba,#6255c8);
   color:#fff;font-weight:700;cursor:pointer
 }
+#accountModal #shareReferralLink{display:block;width:100%;margin-top:10px}
 #accountModal #referralCopyStatus{display:block;min-height:1.2em;margin-top:6px;opacity:.8}
 </style>
 <script id="zyraznet-account-feature-behavior">
@@ -3410,6 +3412,21 @@ body.dashboard-mode:not(.auth-light) #dashboardPage{background:rgba(20,25,43,.97
       setTimeout(()=>{refreshAccountProfile();referralCode()},0);
     }
   },true);
+  $('shareReferralLink')?.addEventListener('click',async function(){
+    const status=$('referralCopyStatus');
+    if(!currentReferralLink){if(status)status.textContent='Your invite link is not ready yet. Please wait or reopen Account Center.';return;}
+    const shareData={title:'Join ZyrazNet+ Checkpoint',text:'Join me on ZyrazNet+ Checkpoint using my personal invitation link:',url:currentReferralLink};
+    try{
+      if(navigator.share){await navigator.share(shareData);if(status)status.textContent='Your invitation link is ready to share.';}
+      else if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(currentReferralLink);if(status)status.textContent='Sharing is not supported on this browser. Your invitation link has been copied.';}
+      else{
+        const area=document.createElement('textarea');area.value=currentReferralLink;area.style.position='fixed';area.style.opacity='0';
+        document.body.appendChild(area);area.select();
+        if(!document.execCommand('copy'))throw new Error('copy failed');
+        area.remove();if(status)status.textContent='Sharing is not supported on this browser. Your invitation link has been copied.';
+      }
+    }catch(error){if(error&&error.name==='AbortError')return;if(status)status.textContent='Could not open sharing. Please use Copy invite link below.';}
+  });
   $('copyReferralCode')?.addEventListener('click',async function(){
     const status=$('referralCopyStatus');
     if(!currentReferralLink){if(status)status.textContent='Your invite link is not ready yet. Please wait or reopen Account Center.';return;}
