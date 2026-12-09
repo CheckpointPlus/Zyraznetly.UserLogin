@@ -3402,13 +3402,41 @@ body.dashboard-mode:not(.auth-light) #dashboardPage{background:rgba(20,25,43,.97
   let currentReferralLink='', currentReferralCode='', currentReferralUsername='';
   let referralLoadPromise=null;
   function getCurrentUser(){return window.zyrazFirebase&&window.zyrazFirebase.auth&&window.zyrazFirebase.auth.currentUser;}
+  function waitForExistingMemberSession(timeoutMs=12000){
+    const immediate=getCurrentUser();if(immediate)return Promise.resolve(immediate);
+    return new Promise(resolve=>{
+      let settled=false, unsubscribe=null;
+      const finish=user=>{if(settled)return;settled=true;if(unsubscribe)try{unsubscribe();}catch(_){}clearTimeout(timer);resolve(user||null);};
+      const timer=setTimeout(()=>finish(getCurrentUser()),timeoutMs);
+      const begin=()=>{
+        const auth=window.zyrazFirebase&&window.zyrazFirebase.auth;
+        if(!auth)return false;
+        if(auth.currentUser){finish(auth.currentUser);return true;}
+        if(typeof auth.onAuthStateChanged==='function'){
+          try{unsubscribe=auth.onAuthStateChanged(user=>finish(user||null));return true;}catch(_){}
+        }
+        return false;
+      };
+      if(!begin()){
+        const started=Date.now();
+        const poll=()=>{
+          if(settled)return;
+          if(getCurrentUser()){finish(getCurrentUser());return;}
+          if(begin())return;
+          if(Date.now()-started>=timeoutMs){finish(null);return;}
+          setTimeout(poll,250);
+        };
+        setTimeout(poll,250);
+      }
+    });
+  }
   function apiBase(){return (document.documentElement.dataset.walletApi||'').replace(/\/$/,'');}
   async function referralCode(){
     if(referralLoadPromise)return referralLoadPromise;
     referralLoadPromise=(async()=>{
-      const el=$('accountReferralCode');if(el)el.textContent='Generating your personal link…';
-      const user=getCurrentUser();
-      if(!user){if(el)el.textContent='Sign in to generate your invite link';return false;}
+      const el=$('accountReferralCode');if(el)el.textContent='Preparing your existing member invitation link…';
+      const user=await waitForExistingMemberSession();
+      if(!user){if(el)el.textContent='Please log in to your existing Checkpoint account to access its personal invitation link.';return false;}
       try{
         const base=apiBase();if(!base)throw new Error('Referral service is not configured.');
         const token=await user.getIdToken();
