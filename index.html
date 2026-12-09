@@ -3402,32 +3402,39 @@ body.dashboard-mode:not(.auth-light) #dashboardPage{background:rgba(20,25,43,.97
   let currentReferralLink='', currentReferralCode='', currentReferralUsername='';
   let referralLoadPromise=null;
   function getCurrentUser(){return window.zyrazFirebase&&window.zyrazFirebase.auth&&window.zyrazFirebase.auth.currentUser;}
-  function waitForExistingMemberSession(timeoutMs=12000){
+  function waitForExistingMemberSession(timeoutMs=20000){
     const immediate=getCurrentUser();if(immediate)return Promise.resolve(immediate);
     return new Promise(resolve=>{
-      let settled=false, unsubscribe=null;
+      let settled=false, unsubscribe=null, observerStarted=false;
+      const started=Date.now();
       const finish=user=>{if(settled)return;settled=true;if(unsubscribe)try{unsubscribe();}catch(_){}clearTimeout(timer);resolve(user||null);};
+      // A mobile browser can report an initial null while Firebase is still
+      // restoring LOCAL persistence. Do not treat that first null as signed out.
       const timer=setTimeout(()=>finish(getCurrentUser()),timeoutMs);
-      const begin=()=>{
+      const attachObserver=()=>{
         const auth=window.zyrazFirebase&&window.zyrazFirebase.auth;
         if(!auth)return false;
         if(auth.currentUser){finish(auth.currentUser);return true;}
-        if(typeof auth.onAuthStateChanged==='function'){
-          try{unsubscribe=auth.onAuthStateChanged(user=>finish(user||null));return true;}catch(_){}
+        if(typeof auth.onAuthStateChanged==='function'&&!observerStarted){
+          observerStarted=true;
+          try{
+            unsubscribe=auth.onAuthStateChanged(user=>{
+              if(user)finish(user);
+              // Keep listening after an initial null; mobile persistence may
+              // restore the existing member session shortly afterwards.
+            },error=>console.warn('Could not observe Firebase session:',error));
+          }catch(error){observerStarted=false;console.warn('Firebase session observer could not start:',error);}
         }
-        return false;
+        return !!auth;
       };
-      if(!begin()){
-        const started=Date.now();
-        const poll=()=>{
-          if(settled)return;
-          if(getCurrentUser()){finish(getCurrentUser());return;}
-          if(begin())return;
-          if(Date.now()-started>=timeoutMs){finish(null);return;}
-          setTimeout(poll,250);
-        };
-        setTimeout(poll,250);
-      }
+      const poll=()=>{
+        if(settled)return;
+        const user=getCurrentUser();if(user){finish(user);return;}
+        attachObserver();
+        if(Date.now()-started>=timeoutMs){finish(null);return;}
+        setTimeout(poll,300);
+      };
+      poll();
     });
   }
   function apiBase(){return (document.documentElement.dataset.walletApi||'').replace(/\/$/,'');}
@@ -3461,7 +3468,7 @@ body.dashboard-mode:not(.auth-light) #dashboardPage{background:rgba(20,25,43,.97
   }
   function invitationMessage(){
     const username=currentReferralUsername||localStorage.getItem('savedUsername')||'Checkpoint member';
-    return '👉 Receive KSh 100 reward when you join Checkpoint 👈\n\nJoin using my personal invitation link:\n'+currentReferralLink+'\n\nInvited by: @'+username+'\nMy unique referral code: '+currentReferralCode;
+    return 'Receive KSh 100 reward when you join Checkpoint\n\nFollow this link to join now!\n'+currentReferralLink;
   }
   async function copyText(text){
     if(navigator.clipboard&&window.isSecureContext){
@@ -3477,7 +3484,7 @@ body.dashboard-mode:not(.auth-light) #dashboardPage{background:rgba(20,25,43,.97
   async function refreshInvitedMembersCount(){
     const countEl=$('accountInvitedMembersCount'),statusEl=$('accountInvitedMembersStatus');
     if(countEl)countEl.textContent='…';
-    const user=getCurrentUser();if(!user){if(countEl)countEl.textContent='0';if(statusEl)statusEl.textContent='Sign in to view your invited members.';return;}
+    const user=await waitForExistingMemberSession();if(!user){if(countEl)countEl.textContent='0';if(statusEl)statusEl.textContent='Sign in to view your invited members.';return;}
     try{
       const base=apiBase();if(!base)throw new Error('Referral service is not configured.');
       const token=await user.getIdToken();
@@ -3515,7 +3522,7 @@ body.dashboard-mode:not(.auth-light) #dashboardPage{background:rgba(20,25,43,.97
   $('copyReferralCode')?.addEventListener('click',async function(){
     const status=$('referralCopyStatus');
     if(!currentReferralLink){if(status)status.textContent='Preparing your personal link. Please wait and tap Copy invite link again.';await referralCode();return;}
-    try{await copyText(invitationMessage());if(status)status.textContent='Your invitation message, link and unique referral code have been copied.';}
+    try{await copyText(invitationMessage());if(status)status.textContent='Your invitation message and link have been copied.';}
     catch(_){if(status)status.textContent='Copy was unavailable. Please select and copy your invitation link.';}
   });
   $('accountHelpFaqBtn')?.addEventListener('click',function(){$('accountFaqTitle')?.scrollIntoView({behavior:'smooth',block:'start'});});
