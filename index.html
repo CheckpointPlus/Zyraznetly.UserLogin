@@ -1174,7 +1174,6 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-storage-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-analytics-compat.js"></script>
   <script>
     (function(){
       const firebaseConfig = {
@@ -1192,23 +1191,10 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
         const auth = firebase.auth();
         const db = firebase.firestore();
         const rtdb = firebase.database();
-
-        // Google Analytics was configured in the Firebase app (measurementId),
-        // but its browser SDK was not loaded/initialized in the previous HTML.
-        let analytics = null;
-        try {
-          if (firebase.analytics && firebaseConfig.measurementId) {
-            analytics = firebase.analytics();
-            console.info('Firebase Analytics initialized.');
-          }
-        } catch (analyticsError) {
-          console.warn('Firebase Analytics could not initialize in this browser:', analyticsError);
-        }
-
         let storage = null;
         try { storage = firebase.storage(); } catch(storageInitError) { console.warn('Firebase Storage is not configured/enabled yet.',storageInitError); }
         window.zyrazFirebase = {
-          auth, db, rtdb, analytics, clearPresence: stopUserPresence, storage: storage || {ref(){throw new Error('Firebase Storage is not enabled for this project yet.');}},
+          auth, db, rtdb, clearPresence: stopUserPresence, storage: storage || {ref(){throw new Error('Firebase Storage is not enabled for this project yet.');}},
           authMessage(error) {
             const messages = {
               'auth/email-already-in-use':'That email already has an account. Please log in.',
@@ -1225,32 +1211,21 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
           }
         };
         auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(console.warn);
-
-        const PRESENCE_HEARTBEAT_MS = 25000;
         let presenceUid = null;
         let connectedListener = null;
         let activeConnectionRef = null;
         let connectedRef = null;
-        let presenceHeartbeatTimer = null;
 
         function stopUserPresence() {
-          if (presenceHeartbeatTimer) {
-            clearInterval(presenceHeartbeatTimer);
-            presenceHeartbeatTimer = null;
-          }
           if (connectedRef && connectedListener) connectedRef.off('value', connectedListener);
           connectedRef = null;
           connectedListener = null;
-
           const connectionToRemove = activeConnectionRef;
           activeConnectionRef = null;
           presenceUid = null;
-
-          // Do NOT cancel onDisconnect here. It is the safety net if the browser
-          // disappears while the explicit remove request is interrupted.
           if (!connectionToRemove) return Promise.resolve();
-          return connectionToRemove.remove().catch(error => {
-            console.warn('Could not immediately clear the signed-out presence connection; onDisconnect remains armed:', error);
+          return connectionToRemove.onDisconnect().cancel().catch(() => {}).then(() => connectionToRemove.remove()).catch(error => {
+            console.warn('Could not clear the previous online-presence connection:', error);
           });
         }
 
@@ -1261,52 +1236,15 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
 
           presenceUid = user.uid;
           connectedRef = rtdb.ref('.info/connected');
-
           connectedListener = snapshot => {
-            const isConnected = snapshot.val() === true;
-            if (!isConnected) {
-              if (presenceHeartbeatTimer) {
-                clearInterval(presenceHeartbeatTimer);
-                presenceHeartbeatTimer = null;
-              }
-              // The server-side onDisconnect handler removes the previous
-              // connection record when this socket drops.
-              activeConnectionRef = null;
-              return;
-            }
-            if (!presenceUid || presenceUid !== user.uid) return;
-
+            if (snapshot.val() !== true || !presenceUid || presenceUid !== user.uid) return;
             const connectionsRef = rtdb.ref('status/' + user.uid + '/connections');
             const connectionRef = connectionsRef.push();
             activeConnectionRef = connectionRef;
-
-            // Register disconnect cleanup BEFORE writing the online record.
             connectionRef.onDisconnect().remove().then(() => {
-              if (presenceUid !== user.uid || activeConnectionRef !== connectionRef) {
-                return connectionRef.remove();
-              }
-
-              return connectionRef.set({
-                connectedAt: firebase.database.ServerValue.TIMESTAMP,
-                lastSeen: firebase.database.ServerValue.TIMESTAMP
-              }).then(() => {
-                if (presenceUid !== user.uid || activeConnectionRef !== connectionRef) {
-                  return connectionRef.remove();
-                }
-
-                if (presenceHeartbeatTimer) clearInterval(presenceHeartbeatTimer);
-                presenceHeartbeatTimer = setInterval(() => {
-                  if (presenceUid !== user.uid || activeConnectionRef !== connectionRef) return;
-                  connectionRef.update({
-                    lastSeen: firebase.database.ServerValue.TIMESTAMP
-                  }).catch(error => console.warn('Presence heartbeat failed:', error));
-                }, PRESENCE_HEARTBEAT_MS);
-              });
-            }).catch(error => {
-              console.error('Could not register/write online presence:', error);
-            });
+              if (presenceUid === user.uid && activeConnectionRef === connectionRef) return connectionRef.set(true);
+            }).catch(error => console.error('Could not register online presence:', error));
           };
-
           connectedRef.on('value', connectedListener);
         });
       } catch(error) {
@@ -4097,13 +4035,12 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
       return;
     }
 
-    const PRESENCE_FRESH_MS = 90000;
     const summary = document.createElement('section');
     summary.className = 'zyraz-admin-row';
     summary.style.marginBottom = '12px';
     const label = document.createElement('div');
     label.className = 'zyraz-admin-muted';
-    label.textContent = 'Users currently connected (heartbeat verified)';
+    label.textContent = 'Users currently connected';
     const count = document.createElement('strong');
     count.textContent = '…';
     count.style.display = 'block';
@@ -4117,41 +4054,25 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
     const list = document.createElement('div');
     list.className = 'zyraz-admin-muted';
     list.textContent = 'Waiting for live presence data…';
-    const note = document.createElement('p');
-    note.className = 'zyraz-admin-muted';
-    note.style.marginTop = '10px';
-    note.textContent = 'A session is counted only when its heartbeat was received within the last 90 seconds. Older legacy presence entries are ignored.';
-    workspaceBody.append(summary, listTitle, list, note);
+    workspaceBody.append(summary, listTitle, list);
 
     const statusRef = firebaseBridge.rtdb.ref('status');
-    let latestPresenceSnapshot = null;
-    const refreshOnlineList = () => {
-      if (!latestPresenceSnapshot) return;
-      const now = Date.now();
+    const handleStatus = snapshot => {
       const online = [];
-
-      latestPresenceSnapshot.forEach(userSnapshot => {
+      snapshot.forEach(userSnapshot => {
         const value = userSnapshot.val() || {};
         const connections = value.connections;
-        if (!connections || typeof connections !== 'object') return;
-
-        const hasFreshConnection = Object.values(connections).some(connection => {
-          if (!connection || typeof connection !== 'object') return false;
-          const lastSeen = Number(connection.lastSeen);
-          return Number.isFinite(lastSeen) && lastSeen > 0 && (now - lastSeen) <= PRESENCE_FRESH_MS;
-        });
-
-        if (hasFreshConnection) online.push(userSnapshot.key);
+        if (connections && typeof connections === 'object' && Object.keys(connections).length) {
+          online.push(userSnapshot.key);
+        }
       });
-
       online.sort();
       count.textContent = String(online.length);
       list.replaceChildren();
       if (!online.length) {
-        list.textContent = 'No heartbeat-verified users are currently online.';
+        list.textContent = 'No users are currently online.';
         return;
       }
-
       online.forEach(uid => {
         const item = document.createElement('div');
         item.className = 'zyraz-admin-row';
@@ -4160,26 +4081,15 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
         list.appendChild(item);
       });
     };
-
-    const handleStatus = snapshot => {
-      latestPresenceSnapshot = snapshot;
-      refreshOnlineList();
-    };
-
     const handleError = error => {
       console.error('Online-user monitor failed:', error);
       count.textContent = '—';
-      list.textContent = 'Could not read online-user data. Verify the published Realtime Database rules, admin UID and database connection.';
+      list.textContent = 'Could not read online-user data. Verify the published Realtime Database rules and admin UID.';
     };
-
     statusRef.on('value', handleStatus, handleError);
-    // Re-evaluate expiry even if a stale connection record stops changing.
-    const expiryTimer = setInterval(refreshOnlineList, 15000);
-    unsubscribePresence = () => {
-      statusRef.off('value', handleStatus);
-      clearInterval(expiryTimer);
-    };
+    unsubscribePresence = () => statusRef.off('value', handleStatus);
   }
+
   if (adminSection) adminSection.style.display = 'none';
 
   function showMessage(message, isError) {
