@@ -505,8 +505,8 @@ body.dashboard-mode .notification-panel{bottom:150px!important}
 @media(max-width:420px){#dashboardPage .dashboard-profile-compact{top:7px;right:43px;gap:5px;max-width:54%}#dashboardPage .dashboard-profile-compact img{width:42px!important;height:42px!important;flex-basis:42px}#dashboardPage .dashboard-profile-text{max-width:88px}.checkpoint-bottom-nav{width:calc(100vw - 20px);bottom:max(8px,env(safe-area-inset-bottom));min-height:66px;padding:6px}.checkpoint-bottom-nav-item{min-height:52px;font-size:.62rem}}
 @media(prefers-reduced-motion:reduce){.checkpoint-bottom-nav-item{transition:none}}
 
-/* Account view: full-screen presentation; existing wallet component is moved intact into this view. */
-#accountModal{position:fixed!important;inset:12px 12px 94px!important;top:12px!important;left:12px!important;right:12px!important;bottom:94px!important;transform:none!important;width:auto!important;height:auto!important;max-width:900px!important;max-height:none!important;margin:0 auto!important;border-radius:20px!important;padding:18px 16px 24px!important;overflow-y:auto!important;overflow-x:hidden!important;z-index:10004!important;box-sizing:border-box!important;text-align:left!important;background:#fff!important;color:#171923!important;box-shadow:0 12px 38px rgba(0,0,0,.28)!important}
+/* Account is a full-page dashboard destination, like Tasks; bottom navigation stays accessible. */
+#accountModal{position:fixed!important;inset:0!important;top:0!important;left:0!important;right:0!important;bottom:0!important;transform:none!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:100dvh!important;margin:0!important;border-radius:0!important;padding:18px 16px calc(88px + env(safe-area-inset-bottom))!important;overflow-y:auto!important;overflow-x:hidden!important;z-index:10004!important;box-sizing:border-box!important;text-align:left!important;background:#fff!important;color:#171923!important}
 body.dark #accountModal{background:#151827!important;color:#f4f6ff!important}
 #accountModal.show{display:block!important;transform:none!important}
 .account-fullscreen-header{position:sticky;top:-18px;z-index:5;display:flex;align-items:center;justify-content:flex-start;gap:12px;margin:-18px -16px 16px;padding:16px;background:inherit;border-bottom:1px solid rgba(120,130,160,.22)}
@@ -516,7 +516,7 @@ body.dark #accountModal{background:#151827!important;color:#f4f6ff!important}
 #accountModal .account-wallet-host .checkpoint-wallet-stats{justify-content:space-between}
 #accountModal .account-wallet-host .checkpoint-wallet-buttons button{min-width:0}
 #accountModal .logout-fab{position:static!important;display:block;width:100%;margin-top:16px}
-@media(max-width:420px){#accountModal{inset:10px 10px 88px!important;top:10px!important;left:10px!important;right:10px!important;bottom:88px!important;padding:14px 12px 20px!important;border-radius:18px!important}.account-fullscreen-header{top:-14px;margin:-14px -12px 14px;padding:13px 12px}}
+@media(max-width:420px){#accountModal{padding:14px 12px calc(82px + env(safe-area-inset-bottom))!important}.account-fullscreen-header{top:-14px;margin:-14px -12px 14px;padding:13px 12px}}
 
 
 .admin-center-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}.admin-center-grid article{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid rgba(106,90,205,.2);border-radius:15px;background:rgba(106,90,205,.06)}.admin-center-grid small,.admin-center-note{opacity:.72;font-size:.78rem}.admin-center-grid button{border-radius:10px;padding:8px 10px;border:1px solid rgba(106,90,205,.3);background:rgba(106,90,205,.12);font-weight:700;cursor:pointer}.admin-control-center #adminToolNotice{margin-top:8px;font-size:.8rem}
@@ -1955,8 +1955,9 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
       populateAccountModal();
       if(accountSaveRow) accountSaveRow.style.display = 'none';
       if(accountEditBtn) accountEditBtn.style.display = 'inline-block';
-      // Show Account as a floating panel, not a blocking modal. The bottom
-      // navigation stays above it and remains available for direct navigation.
+      // Show Account as a full-page dashboard destination. Keep the shared
+      // bottom navigation above the Account view so Home, Tasks and Promotion
+      // remain directly accessible without a close button or modal backdrop.
       accountModal.classList.add('show');
       accountModal.setAttribute('aria-hidden','false');
       if(modalBackdrop) {
@@ -3233,7 +3234,7 @@ if(supportBtn) supportBtn.addEventListener('click',()=>{
 <style id="zyraznet-requested-ui-fixes">
 /* The fixed bottom navigation belongs to the signed-in dashboard only. */
 body:not(.dashboard-mode) > .checkpoint-bottom-nav{display:none!important}
-body.dashboard-mode > .checkpoint-bottom-nav{display:grid!important}
+body.dashboard-mode > .checkpoint-bottom-nav{display:grid!important;z-index:10005!important}
 
 /* Keep the dashboard title in the clear space between the menu and profile. */
 @media (max-width:680px){
