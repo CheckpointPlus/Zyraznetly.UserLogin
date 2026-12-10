@@ -3388,7 +3388,38 @@ body.dashboard-mode:not(.auth-light) #dashboardPage{background:rgba(20,25,43,.97
   }
   let currentReferralLink = '';
   let referralLoadPromise = null;
-  const referralWait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  // Wait for the Firebase bridge and its persisted login session to finish
+  // restoring. Mobile browsers can complete this later than desktop browsers.
+  async function waitForReferralUser(){
+    const deadline = Date.now() + 15000;
+    while(Date.now() < deadline){
+      const bridge = window.zyrazFirebase;
+      if(bridge && bridge.auth){
+        if(bridge.auth.currentUser) return bridge.auth.currentUser;
+        return await new Promise((resolve,reject)=>{
+          let unsubscribe = null;
+          const timer = setTimeout(()=>{
+            if(unsubscribe) unsubscribe();
+            reject(new Error('Your sign-in session is still loading. Please reopen Account Center and try again.'));
+          }, Math.max(1000, deadline-Date.now()));
+          unsubscribe = bridge.auth.onAuthStateChanged(user=>{
+            clearTimeout(timer);
+            if(unsubscribe) unsubscribe();
+            if(user) resolve(user);
+            else reject(new Error('Please sign in again to generate your personal invite link.'));
+          },error=>{
+            clearTimeout(timer);
+            if(unsubscribe) unsubscribe();
+            reject(error || new Error('Could not verify your sign-in session.'));
+          });
+        });
+      }
+      await new Promise(resolve=>setTimeout(resolve,250));
+    }
+    throw new Error('Your account is still loading. Please reopen Account Center and try again.');
+  }
+
   async function referralCode(){
     if(referralLoadPromise) return referralLoadPromise;
     referralLoadPromise = (async()=>{
@@ -3397,23 +3428,48 @@ body.dashboard-mode:not(.auth-light) #dashboardPage{background:rgba(20,25,43,.97
       currentReferralLink='';
       if(el)el.textContent='Generating your personal link…';
       if(status)status.textContent='';
-      const user = window.zyrazFirebase && window.zyrazFirebase.auth && window.zyrazFirebase.auth.currentUser;
-      if(!user){if(el)el.textContent='Sign in to generate your invite link';return;}
+
       try{
+        const user = await waitForReferralUser();
         const apiBase=(document.documentElement.dataset.walletApi||'').replace(/\/$/,'');
         if(!apiBase)throw new Error('Referral service is not configured.');
-        const token=await user.getIdToken();
-        let response, data={};
-        // A newly-created member profile can take a moment to appear in Firestore.
-        for(let attempt=0;attempt<5;attempt++){
-          response=await fetch(apiBase+'/api/referrals/link',{method:'GET',credentials:'omit',cache:'no-store',headers:{Authorization:'Bearer '+token}});
-          data=await response.json().catch(()=>({}));
-          if(response.ok || response.status!==409 || attempt===4)break;
-          await referralWait(400*(attempt+1));
+
+        let response=null, data={}, lastError=null;
+        for(let attempt=0;attempt<4;attempt++){
+          try{
+            const token=await user.getIdToken(attempt===2);
+            response=await fetch(apiBase+'/api/referrals/link',{
+              method:'GET',
+              credentials:'omit',
+              cache:'no-store',
+              headers:{Authorization:'Bearer '+token}
+            });
+            data=await response.json().catch(()=>({}));
+            if(response.ok) break;
+
+            // Refresh the Firebase token once if the mobile session token is stale.
+            if(response.status===401 && attempt<3){
+              await user.getIdToken(true);
+              continue;
+            }
+            // Retry temporary profile readiness, rate limiting, and server failures.
+            if((response.status===409 || response.status===429 || response.status>=500) && attempt<3){
+              await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
+              continue;
+            }
+            throw new Error(data.error||('Referral service returned HTTP '+response.status+'.'));
+          }catch(error){
+            lastError=error;
+            if(response && response.status && response.status<500 && response.status!==409 && response.status!==429) throw error;
+            if(attempt===3) throw error;
+            await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
+          }
         }
-        if(!response || !response.ok)throw new Error(data.error||'Could not create invite link.');
+
+        if(!response || !response.ok) throw lastError || new Error(data.error||'Could not create invite link.');
         const code=String(data.referralCode||'').trim().toUpperCase();
         if(!/^ZYR-[A-F0-9]{12}$/.test(code))throw new Error('The referral service returned an invalid code. Please contact support.');
+
         currentReferralLink='https://checkpointplus.github.io/Zyraznetly.UserLogin/?ref='+encodeURIComponent(code);
         if(el)el.textContent=currentReferralLink;
         if(status)status.textContent='Your personal invitation link is ready.';
@@ -3425,25 +3481,38 @@ body.dashboard-mode:not(.auth-light) #dashboardPage{background:rgba(20,25,43,.97
     })();
     try{return await referralLoadPromise;}finally{referralLoadPromise=null;}
   }
+
   document.addEventListener('click',function(ev){
     if(ev.target.closest('[data-bottom-nav="account"],#myAccountBtn')){
       setTimeout(()=>{refreshAccountProfile();referralCode()},0);
     }
   },true);
+
   $('copyReferralCode')?.addEventListener('click',async function(){
     const status=$('referralCopyStatus');
-    if(!currentReferralLink)await referralCode();
-    if(!currentReferralLink){if(status)status.textContent='Your invite link could not be generated. Please try again in a moment.';return;}
+    if(!currentReferralLink) await referralCode();
+    if(!currentReferralLink){
+      if(status)status.textContent='Your invite link could not be generated. Please try again in a moment.';
+      return;
+    }
     try{
-      if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(currentReferralLink);
-      else{
-        const area=document.createElement('textarea');area.value=currentReferralLink;area.style.position='fixed';area.style.opacity='0';
-        document.body.appendChild(area);area.select();
-        const copied=document.execCommand('copy');area.remove();
+      if(navigator.clipboard&&window.isSecureContext){
+        await navigator.clipboard.writeText(currentReferralLink);
+      }else{
+        const area=document.createElement('textarea');
+        area.value=currentReferralLink;
+        area.style.position='fixed';
+        area.style.opacity='0';
+        document.body.appendChild(area);
+        area.select();
+        const copied=document.execCommand('copy');
+        area.remove();
         if(!copied)throw new Error('copy failed');
       }
       if(status)status.textContent='Personal invitation link copied. Share this link with your invitee.';
-    }catch(_){if(status)status.textContent='Copy was unavailable. Please select and copy your invitation link.'}
+    }catch(_){
+      if(status)status.textContent='Copy was unavailable. Please select and copy your invitation link.';
+    }
   });
   $('accountHelpFaqBtn')?.addEventListener('click',function(){
     $('accountFaqTitle')?.scrollIntoView({behavior:'smooth',block:'start'});
