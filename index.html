@@ -511,6 +511,8 @@ body.dark #accountModal{background:#151827!important;color:#f4f6ff!important}
 #accountModal.show{display:block!important;transform:none!important}
 .account-fullscreen-header{position:sticky;top:-18px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-18px -16px 16px;padding:16px;background:inherit;border-bottom:1px solid rgba(120,130,160,.22)}
 .account-fullscreen-header h2{margin:0;font-size:1.2rem}
+#closeAccountModal{width:42px;height:42px;border:0;border-radius:50%;background:#e9edf5;color:#202536;font-size:1.1rem;font-weight:800;cursor:pointer}
+body.dark #closeAccountModal{background:#30384d;color:#fff}
 #accountModal .account-wallet-host .checkpoint-wallet{margin:14px 0 18px;width:100%;}
 #accountModal .account-wallet-host .checkpoint-wallet-top,#accountModal .account-wallet-host .checkpoint-wallet-main{flex-direction:row;align-items:center}
 #accountModal .account-wallet-host .checkpoint-wallet-stats{justify-content:space-between}
@@ -1057,7 +1059,7 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
        ACCOUNT MODAL (My Account) - editable phone/email/username + change photo + logout
        ========================= -->
   <div id="accountModal" aria-hidden="true" role="dialog" aria-modal="true" aria-label="My Account">
-    <div class="account-fullscreen-header"><h2>My Account</h2></div>
+    <div class="account-fullscreen-header"><h2>My Account</h2><button type="button" id="closeAccountModal" aria-label="Close account">✕</button></div>
     <div style="padding: 6px 2px 60px 2px; position:relative;">
       <section class="account-profile-card">
         <img id="accountProfileImage" src="https://via.placeholder.com/100" alt="Your profile photo">
@@ -1434,22 +1436,13 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
           signupStep
         );
 
-        // Referral attribution is confirmed by the authenticated Worker; never count a click alone.
-        const usedReferral = (() => { try { return localStorage.getItem('zyraznetPendingReferral') || ''; } catch (_) { return ''; } })();
-        if (usedReferral) {
-          try {
-            const apiBase = (document.documentElement.dataset.walletApi || '').replace(/\/$/, '');
-            if (!apiBase) throw new Error('Referral service is not configured.');
-            const idToken = await user.getIdToken();
-            const referralResponse = await fetch(apiBase + '/api/referrals/register', {method:'POST', credentials:'omit', headers:{'Content-Type':'application/json','Authorization':'Bearer '+idToken}, body:JSON.stringify({referralCode:usedReferral})});
-            const referralResult = await referralResponse.json().catch(()=>({}));
-            if (!referralResponse.ok) throw new Error(referralResult.error || 'Referral could not be confirmed.');
-            localStorage.removeItem('zyraznetPendingReferral');
-          } catch (referralError) {
-            console.warn('Referral attribution was not confirmed:', referralError);
-            showPopup('Account created. Your referral could not be confirmed automatically; contact support before requesting a referral reward.', 7000);
-          }
-        }
+        // Send an ownership-confirmation link before this account can access ZyrazNet.
+        signupStep = 'Sending email verification link';
+        await signupWithTimeout(user.sendEmailVerification(), signupStep);
+
+        // Referral attribution is deferred until the member verifies their email and signs in.
+        // Keep the pending code locally; the Worker will confirm it after verification.
+
 
         localStorage.setItem('savedFullName',name);
         localStorage.setItem('savedPhone',phone);
@@ -1457,7 +1450,8 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
         localStorage.setItem('savedEmail',email);
         localStorage.setItem('userPhoto',photoURL);
 
-        showPopup(`🎉 Welcome aboard, ${username}! Your Firebase account has been created.`, 5000);
+        await window.zyrazFirebase.auth.signOut();
+        showPopup('Verification email sent. Open the message in your inbox (also check Spam), confirm your email, then sign in.', 7000);
         setTimeout(() => {
           signupPage.style.display='none';
           loginPage.style.display='block';
@@ -1512,6 +1506,25 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
           if (signInTimer) clearTimeout(signInTimer);
         }
         const user = credential.user;
+        // Refresh Firebase's user record so emailVerified reflects the latest inbox confirmation.
+        await user.reload();
+        if (!user.emailVerified) {
+          let resendMessage = 'A verification link is required before you can access your account.';
+          try {
+            if (confirm('Your email is not verified yet. Resend the verification link to ' + (user.email || email) + '?')) {
+              await user.sendEmailVerification();
+              resendMessage = 'A new verification link has been sent. Check your inbox and Spam folder, verify the email, then sign in again.';
+            }
+          } catch (verificationError) {
+            console.warn('Could not resend email verification:', verificationError);
+            resendMessage = window.zyrazFirebase.authMessage(verificationError);
+          }
+          await window.zyrazFirebase.auth.signOut();
+          alert(resendMessage);
+          return;
+        }
+        // Force a fresh ID token so the Worker receives Firebase's email_verified=true claim.
+        await user.getIdToken(true);
         let profile = {};
         try {
           const snap = await window.zyrazFirebase.db.collection('users').doc(user.uid).get();
@@ -1522,6 +1535,23 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
           if (window.zyrazFirebase.clearPresence) await window.zyrazFirebase.clearPresence();
           await window.zyrazFirebase.auth.signOut();
           throw new Error('This account is suspended. Please contact ZyrazNet support.');
+        }
+
+        // Confirm any pending referral only after Firebase confirms this email is verified.
+        const usedReferral = (() => { try { return localStorage.getItem('zyraznetPendingReferral') || ''; } catch (_) { return ''; } })();
+        if (usedReferral) {
+          try {
+            const apiBase = (document.documentElement.dataset.walletApi || '').replace(/\/$/, '');
+            if (!apiBase) throw new Error('Referral service is not configured.');
+            const idToken = await user.getIdToken(true);
+            const referralResponse = await fetch(apiBase + '/api/referrals/register', {method:'POST', credentials:'omit', headers:{'Content-Type':'application/json','Authorization':'Bearer '+idToken}, body:JSON.stringify({referralCode:usedReferral})});
+            const referralResult = await referralResponse.json().catch(()=>({}));
+            if (!referralResponse.ok) throw new Error(referralResult.error || 'Referral could not be confirmed.');
+            localStorage.removeItem('zyraznetPendingReferral');
+          } catch (referralError) {
+            console.warn('Verified member referral attribution was not confirmed:', referralError);
+            showPopup('Your email is verified, but the referral could not be confirmed automatically. The invitation code has been kept for retry.', 7000);
+          }
         }
 
         const username = profile.username || user.displayName || email.split('@')[0];
@@ -1947,10 +1977,7 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
     });
 
     if(accountModal) accountModal.addEventListener('click', (ev) => { ev.stopPropagation(); });
-    // Bottom navigation switches away from Account without requiring a close button.
-    window.zyrazCloseAccount = function() {
-      if(accountModal && accountModal.classList.contains('show')) closeModal(accountModal);
-    };
+    document.getElementById('closeAccountModal')?.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); closeModal(accountModal); });
 
     // Edit: convert spans to inputs
     if(accountEditBtn) accountEditBtn.addEventListener('click', (ev) => {
@@ -3173,10 +3200,6 @@ if(supportBtn) supportBtn.addEventListener('click',()=>{
       event.stopPropagation();
       const action=button.dataset.bottomNav;
       nav.querySelectorAll('[data-bottom-nav]').forEach(item=>item.classList.toggle('active',item===button));
-      // Selecting another destination closes the Account view automatically.
-      if(action!=='account' && typeof window.zyrazCloseAccount==='function'){
-        window.zyrazCloseAccount();
-      }
       if(action==='tasks'){
         if(typeof window.zyrazShowTasksPreview==='function')window.zyrazShowTasksPreview();
       }else{
@@ -3209,7 +3232,6 @@ if(supportBtn) supportBtn.addEventListener('click',()=>{
 /* The fixed bottom navigation belongs to the signed-in dashboard only. */
 body:not(.dashboard-mode) > .checkpoint-bottom-nav{display:none!important}
 body.dashboard-mode > .checkpoint-bottom-nav{display:grid!important}
-body.dashboard-mode > .checkpoint-bottom-nav{z-index:10030!important}
 
 /* Keep the dashboard title in the clear space between the menu and profile. */
 @media (max-width:680px){
@@ -3474,7 +3496,7 @@ body.dashboard-mode:not(.auth-light) #dashboardPage{background:rgba(20,25,43,.97
   }
   function invitationMessage(){
     const username=currentReferralUsername||localStorage.getItem('savedUsername')||'Checkpoint member';
-    return 'Receive KSh 100 reward and 500 account bonus when you join Checkpoint\n\nFollow this link to join now!\n'+currentReferralLink;
+    return 'Receive KSh 100 reward when you join Checkpoint\n\nFollow this link to join now!\n'+currentReferralLink;
   }
   async function copyText(text){
     if(navigator.clipboard&&window.isSecureContext){
