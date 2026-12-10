@@ -3497,6 +3497,10 @@ body.dashboard-mode:not(.auth-light) #dashboardPage{background:rgba(20,25,43,.97
     })();
     return referralLoadPromise;
   }
+  function syncReferralLinkDisplay(){
+    const el=$('accountReferralCode');
+    if(el&&currentReferralLink)el.textContent=currentReferralLink;
+  }
   function invitationMessage(){
     const username=currentReferralUsername||localStorage.getItem('savedUsername')||'Checkpoint member';
     return 'Receive KSh 100 reward when you join Checkpoint\n\nFollow this link to join now!\n'+currentReferralLink;
@@ -3538,8 +3542,9 @@ body.dashboard-mode:not(.auth-light) #dashboardPage{background:rgba(20,25,43,.97
     const status=$('referralCopyStatus');
     if(!currentReferralLink){
       if(status)status.textContent='Preparing your personal link. Please tap Share link again in a moment.';
-      await referralCode();return;
+      await referralCode();syncReferralLinkDisplay();return;
     }
+    syncReferralLinkDisplay();
     const message=invitationMessage();
     const isMobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent||'');
     // Do not invoke Web Share on desktop: some desktop implementations can hang the browser.
@@ -3552,7 +3557,8 @@ body.dashboard-mode:not(.auth-light) #dashboardPage{background:rgba(20,25,43,.97
   });
   $('copyReferralCode')?.addEventListener('click',async function(){
     const status=$('referralCopyStatus');
-    if(!currentReferralLink){if(status)status.textContent='Preparing your personal link. Please wait and tap Copy invite link again.';await referralCode();return;}
+    if(!currentReferralLink){if(status)status.textContent='Preparing your personal link. Please wait and tap Copy invite link again.';await referralCode();syncReferralLinkDisplay();return;}
+    syncReferralLinkDisplay();
     try{await copyText(invitationMessage());if(status)status.textContent='Your invitation message and link have been copied.';}
     catch(_){if(status)status.textContent='Copy was unavailable. Please select and copy your invitation link.';}
   });
