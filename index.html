@@ -506,19 +506,17 @@ body.dashboard-mode .notification-panel{bottom:150px!important}
 @media(prefers-reduced-motion:reduce){.checkpoint-bottom-nav-item{transition:none}}
 
 /* Account view: full-screen presentation; existing wallet component is moved intact into this view. */
-#accountModal{position:fixed!important;inset:0!important;top:0!important;left:0!important;right:0!important;bottom:0!important;transform:none!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:100dvh!important;margin:0!important;border-radius:0!important;padding:18px 16px calc(24px + env(safe-area-inset-bottom))!important;overflow-y:auto!important;overflow-x:hidden!important;z-index:10020!important;box-sizing:border-box!important;text-align:left!important;background:#fff!important;color:#171923!important}
+#accountModal{position:fixed!important;inset:12px 12px 94px!important;top:12px!important;left:12px!important;right:12px!important;bottom:94px!important;transform:none!important;width:auto!important;height:auto!important;max-width:900px!important;max-height:none!important;margin:0 auto!important;border-radius:20px!important;padding:18px 16px 24px!important;overflow-y:auto!important;overflow-x:hidden!important;z-index:10004!important;box-sizing:border-box!important;text-align:left!important;background:#fff!important;color:#171923!important;box-shadow:0 12px 38px rgba(0,0,0,.28)!important}
 body.dark #accountModal{background:#151827!important;color:#f4f6ff!important}
 #accountModal.show{display:block!important;transform:none!important}
-.account-fullscreen-header{position:sticky;top:-18px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-18px -16px 16px;padding:16px;background:inherit;border-bottom:1px solid rgba(120,130,160,.22)}
+.account-fullscreen-header{position:sticky;top:-18px;z-index:5;display:flex;align-items:center;justify-content:flex-start;gap:12px;margin:-18px -16px 16px;padding:16px;background:inherit;border-bottom:1px solid rgba(120,130,160,.22)}
 .account-fullscreen-header h2{margin:0;font-size:1.2rem}
-#closeAccountModal{width:42px;height:42px;border:0;border-radius:50%;background:#e9edf5;color:#202536;font-size:1.1rem;font-weight:800;cursor:pointer}
-body.dark #closeAccountModal{background:#30384d;color:#fff}
 #accountModal .account-wallet-host .checkpoint-wallet{margin:14px 0 18px;width:100%;}
 #accountModal .account-wallet-host .checkpoint-wallet-top,#accountModal .account-wallet-host .checkpoint-wallet-main{flex-direction:row;align-items:center}
 #accountModal .account-wallet-host .checkpoint-wallet-stats{justify-content:space-between}
 #accountModal .account-wallet-host .checkpoint-wallet-buttons button{min-width:0}
 #accountModal .logout-fab{position:static!important;display:block;width:100%;margin-top:16px}
-@media(max-width:420px){#accountModal{padding:14px 12px calc(20px + env(safe-area-inset-bottom))!important}.account-fullscreen-header{top:-14px;margin:-14px -12px 14px;padding:13px 12px}}
+@media(max-width:420px){#accountModal{inset:10px 10px 88px!important;top:10px!important;left:10px!important;right:10px!important;bottom:88px!important;padding:14px 12px 20px!important;border-radius:18px!important}.account-fullscreen-header{top:-14px;margin:-14px -12px 14px;padding:13px 12px}}
 
 
 .admin-center-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}.admin-center-grid article{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid rgba(106,90,205,.2);border-radius:15px;background:rgba(106,90,205,.06)}.admin-center-grid small,.admin-center-note{opacity:.72;font-size:.78rem}.admin-center-grid button{border-radius:10px;padding:8px 10px;border:1px solid rgba(106,90,205,.3);background:rgba(106,90,205,.12);font-weight:700;cursor:pointer}.admin-control-center #adminToolNotice{margin-top:8px;font-size:.8rem}
@@ -1058,8 +1056,8 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
   <!-- =========================
        ACCOUNT MODAL (My Account) - editable phone/email/username + change photo + logout
        ========================= -->
-  <div id="accountModal" aria-hidden="true" role="dialog" aria-modal="true" aria-label="My Account">
-    <div class="account-fullscreen-header"><h2>My Account</h2><button type="button" id="closeAccountModal" aria-label="Close account">✕</button></div>
+  <div id="accountModal" aria-hidden="true" role="region" aria-label="My Account">
+    <div class="account-fullscreen-header"><h2>My Account</h2></div>
     <div style="padding: 6px 2px 60px 2px; position:relative;">
       <section class="account-profile-card">
         <img id="accountProfileImage" src="https://via.placeholder.com/100" alt="Your profile photo">
@@ -1957,17 +1955,13 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
       populateAccountModal();
       if(accountSaveRow) accountSaveRow.style.display = 'none';
       if(accountEditBtn) accountEditBtn.style.display = 'inline-block';
-      // Use the existing modal system, with a direct visibility fallback so
-      // the floating navigation remains reliable even if another handler fails.
-      if(typeof openModal === 'function' && modalBackdrop) {
-        openModal(accountModal);
-      } else {
-        accountModal.classList.add('show');
-        accountModal.setAttribute('aria-hidden','false');
-        if(modalBackdrop) {
-          modalBackdrop.classList.add('show');
-          modalBackdrop.setAttribute('aria-hidden','false');
-        }
+      // Show Account as a floating panel, not a blocking modal. The bottom
+      // navigation stays above it and remains available for direct navigation.
+      accountModal.classList.add('show');
+      accountModal.setAttribute('aria-hidden','false');
+      if(modalBackdrop) {
+        modalBackdrop.classList.remove('show');
+        modalBackdrop.setAttribute('aria-hidden','true');
       }
       return true;
     };
@@ -1977,7 +1971,6 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
     });
 
     if(accountModal) accountModal.addEventListener('click', (ev) => { ev.stopPropagation(); });
-    document.getElementById('closeAccountModal')?.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); closeModal(accountModal); });
 
     // Edit: convert spans to inputs
     if(accountEditBtn) accountEditBtn.addEventListener('click', (ev) => {
@@ -3191,6 +3184,7 @@ if(supportBtn) supportBtn.addEventListener('click',()=>{
   const nav=document.querySelector('.checkpoint-bottom-nav');
   if(!nav)return;
   const accountTrigger=document.getElementById('myAccountBtn');
+  const accountPanel=document.getElementById('accountModal');
   nav.querySelectorAll('[data-bottom-nav]').forEach(button=>{
     button.addEventListener('click',(event)=>{
       // The page-level outside-click handler closes open modals. Stop this
@@ -3200,6 +3194,14 @@ if(supportBtn) supportBtn.addEventListener('click',()=>{
       event.stopPropagation();
       const action=button.dataset.bottomNav;
       nav.querySelectorAll('[data-bottom-nav]').forEach(item=>item.classList.toggle('active',item===button));
+      // Account must never trap navigation: selecting Home, Tasks or Promotion
+      // dismisses its panel first, then performs the selected destination.
+      if(action!=='account' && accountPanel && accountPanel.classList.contains('show')) {
+        accountPanel.classList.remove('show');
+        accountPanel.setAttribute('aria-hidden','true');
+        const backdrop=document.getElementById('modalBackdrop');
+        if(backdrop) { backdrop.classList.remove('show'); backdrop.setAttribute('aria-hidden','true'); }
+      }
       if(action==='tasks'){
         if(typeof window.zyrazShowTasksPreview==='function')window.zyrazShowTasksPreview();
       }else{
