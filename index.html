@@ -3387,23 +3387,43 @@ body.dashboard-mode:not(.auth-light) #dashboardPage{background:rgba(20,25,43,.97
     const e=$('accountProfileDisplayEmail');if(e)e.textContent=email;
   }
   let currentReferralLink = '';
+  let referralLoadPromise = null;
+  const referralWait = ms => new Promise(resolve => setTimeout(resolve, ms));
   async function referralCode(){
-    const el=$('accountReferralCode'); if(el)el.textContent='Generating your personal link…';
-    const user = window.zyrazFirebase && window.zyrazFirebase.auth && window.zyrazFirebase.auth.currentUser;
-    if(!user){if(el)el.textContent='Sign in to generate your invite link';return;}
-    try{
-      const apiBase=(document.documentElement.dataset.walletApi||'').replace(/\/$/,'');
-      if(!apiBase)throw new Error('Referral service is not configured.');
-      const token=await user.getIdToken();
-      const response=await fetch(apiBase+'/api/referrals/link',{method:'GET',credentials:'omit',headers:{Authorization:'Bearer '+token}});
-      const data=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(data.error||'Could not create invite link.');
-      const code=String(data.referralCode||'');
-      if(!code)throw new Error('Referral code was not returned.');
-      currentReferralLink='https://checkpointplus.github.io/Zyraznetly.UserLogin/?ref='+encodeURIComponent(code);
-      if(el)el.textContent=currentReferralLink;
-      const status=$('referralCopyStatus');if(status)status.textContent='Your personal invitation link is ready.';
-    }catch(error){console.error('Referral link could not be loaded:',error);if(el)el.textContent='Invite link unavailable';const status=$('referralCopyStatus');if(status)status.textContent=error.message||'Please try again.';}
+    if(referralLoadPromise) return referralLoadPromise;
+    referralLoadPromise = (async()=>{
+      const el=$('accountReferralCode');
+      const status=$('referralCopyStatus');
+      currentReferralLink='';
+      if(el)el.textContent='Generating your personal link…';
+      if(status)status.textContent='';
+      const user = window.zyrazFirebase && window.zyrazFirebase.auth && window.zyrazFirebase.auth.currentUser;
+      if(!user){if(el)el.textContent='Sign in to generate your invite link';return;}
+      try{
+        const apiBase=(document.documentElement.dataset.walletApi||'').replace(/\/$/,'');
+        if(!apiBase)throw new Error('Referral service is not configured.');
+        const token=await user.getIdToken();
+        let response, data={};
+        // A newly-created member profile can take a moment to appear in Firestore.
+        for(let attempt=0;attempt<5;attempt++){
+          response=await fetch(apiBase+'/api/referrals/link',{method:'GET',credentials:'omit',cache:'no-store',headers:{Authorization:'Bearer '+token}});
+          data=await response.json().catch(()=>({}));
+          if(response.ok || response.status!==409 || attempt===4)break;
+          await referralWait(400*(attempt+1));
+        }
+        if(!response || !response.ok)throw new Error(data.error||'Could not create invite link.');
+        const code=String(data.referralCode||'').trim().toUpperCase();
+        if(!/^ZYR-[A-F0-9]{12}$/.test(code))throw new Error('The referral service returned an invalid code. Please contact support.');
+        currentReferralLink='https://checkpointplus.github.io/Zyraznetly.UserLogin/?ref='+encodeURIComponent(code);
+        if(el)el.textContent=currentReferralLink;
+        if(status)status.textContent='Your personal invitation link is ready.';
+      }catch(error){
+        console.error('Referral link could not be loaded:',error);
+        if(el)el.textContent='Invite link unavailable';
+        if(status)status.textContent=error.message||'Please try again.';
+      }
+    })();
+    try{return await referralLoadPromise;}finally{referralLoadPromise=null;}
   }
   document.addEventListener('click',function(ev){
     if(ev.target.closest('[data-bottom-nav="account"],#myAccountBtn')){
@@ -3412,14 +3432,15 @@ body.dashboard-mode:not(.auth-light) #dashboardPage{background:rgba(20,25,43,.97
   },true);
   $('copyReferralCode')?.addEventListener('click',async function(){
     const status=$('referralCopyStatus');
-    if(!currentReferralLink){if(status)status.textContent='Your invite link is not ready yet. Please wait or reopen Account Center.';return;}
+    if(!currentReferralLink)await referralCode();
+    if(!currentReferralLink){if(status)status.textContent='Your invite link could not be generated. Please try again in a moment.';return;}
     try{
       if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(currentReferralLink);
       else{
         const area=document.createElement('textarea');area.value=currentReferralLink;area.style.position='fixed';area.style.opacity='0';
         document.body.appendChild(area);area.select();
-        if(!document.execCommand('copy'))throw new Error('copy failed');
-        area.remove();
+        const copied=document.execCommand('copy');area.remove();
+        if(!copied)throw new Error('copy failed');
       }
       if(status)status.textContent='Personal invitation link copied. Share this link with your invitee.';
     }catch(_){if(status)status.textContent='Copy was unavailable. Please select and copy your invitation link.'}
