@@ -3244,6 +3244,14 @@ if(supportBtn) supportBtn.addEventListener('click',()=>{
         const backdrop=document.getElementById('modalBackdrop');
         if(backdrop) { backdrop.classList.remove('show'); backdrop.setAttribute('aria-hidden','true'); }
       }
+      // The bottom navigation closes Account directly (without closeModal), so
+      // explicitly return the single live wallet node to its Home dashboard slot.
+      // This keeps the wallet visible on Home after visiting Account.
+      if(action!=='account') {
+        const walletNode=document.getElementById('checkpointWallet');
+        const walletHome=document.getElementById('checkpointWalletHome');
+        if(walletNode && walletHome && walletNode.parentElement!==walletHome) walletHome.appendChild(walletNode);
+      }
       if(action==='tasks'){
         if(typeof window.zyrazShowTasksPreview==='function')window.zyrazShowTasksPreview();
       }else{
