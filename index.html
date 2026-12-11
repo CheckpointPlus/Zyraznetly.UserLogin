@@ -1380,8 +1380,10 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
       const email = (document.getElementById('email') || {}).value.trim().toLowerCase();
       const pass = (document.getElementById('password') || {}).value;
       const file = profilePic && profilePic.files && profilePic.files[0];
+      let phoneReservation = null;
+      let createdSignupUser = null;
 
-      if(!name || !username || !email || !pass) { alert('Please fill all required fields'); return; }
+      if(!name || !phone || !username || !email || !pass) { alert('Please fill all required fields, including your phone number.'); return; }
       if(!window.zyrazFirebase || !window.zyrazFirebase.auth || !window.zyrazFirebase.db) {
         alert('Oops! We could not start your registration right now. Please refresh the page and try again. If this continues, contact ZyrazNet Support.');
         return;
@@ -1391,11 +1393,32 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
       let signupStep = 'Starting Firebase account creation';
       signupBtn.textContent = 'Creating Account…';
       try {
+        const workerBase = (document.documentElement.dataset.walletApi || '').replace(/\/$/, '');
+        if (!workerBase) throw new Error('Phone-number protection is unavailable. Please refresh and try again.');
+        signupStep = 'Checking phone number availability';
+        const reserveResponse = await signupWithTimeout(fetch(workerBase + '/api/phone/reserve', {
+          method: 'POST', credentials: 'omit', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({phone})
+        }), signupStep);
+        const reserveData = await reserveResponse.json().catch(() => ({}));
+        if (!reserveResponse.ok) throw new Error(reserveData.error || 'This phone number cannot be used.');
+        phoneReservation = reserveData;
         signupStep = 'Firebase Authentication account creation';
         const credential = await signupWithTimeout(
           window.zyrazFirebase.auth.createUserWithEmailAndPassword(email, pass), signupStep
         );
         const user = credential.user;
+        createdSignupUser = user;
+        signupStep = 'Securing your phone number';
+        const claimToken = await user.getIdToken(true);
+        const claimResponse = await signupWithTimeout(fetch(workerBase + '/api/phone/claim', {
+          method: 'POST', credentials: 'omit',
+          headers: {'Content-Type':'application/json','Authorization':'Bearer '+claimToken},
+          body: JSON.stringify({phone:phoneReservation.phone,reservationToken:phoneReservation.reservationToken})
+        }), signupStep);
+        const claimData = await claimResponse.json().catch(() => ({}));
+        if (!claimResponse.ok) throw new Error(claimData.error || 'We could not secure this phone number. Please contact support.');
+        phoneReservation = null;
         let photoURL = 'https://via.placeholder.com/100';
 
         if(file) {
@@ -1424,7 +1447,7 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
         signupStep = 'Writing user profile to Firestore (check published rules and database status)';
         await signupWithTimeout(
           window.zyrazFirebase.db.collection('users').doc(user.uid).set({
-            uid:user.uid, fullName:name, username:username, email:email, phone:phone,
+            uid:user.uid, fullName:name, username:username, email:email, phone:phoneReservation.phone,
             photoURL:photoURL.startsWith('data:') ? '' : photoURL,
             walletBalance: 0,
             walletInitialized: false,
@@ -1459,6 +1482,15 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
           if(loginPassInput) loginPassInput.value = '';
         }, 1800);
       } catch(err) {
+        if (phoneReservation && phoneReservation.reservationToken && createdSignupUser) {
+          try { await createdSignupUser.delete(); } catch (deleteError) { console.warn('Could not roll back the unclaimed Firebase account:', deleteError); }
+        }
+        if (phoneReservation && phoneReservation.reservationToken) {
+          try {
+            const workerBase = (document.documentElement.dataset.walletApi || '').replace(/\/$/, '');
+            await fetch(workerBase + '/api/phone/release', {method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:phoneReservation.phone,reservationToken:phoneReservation.reservationToken})});
+          } catch (releaseError) { console.warn('Phone reservation will expire automatically:', releaseError); }
+        }
         console.error('Firebase signup failed at step:', signupStep, err);
         const friendly = window.zyrazFirebase.authMessage(err);
         const isTimeout = err && err.code === 'zyraz/timeout';
@@ -4129,6 +4161,10 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
 #zyrazAdminWorkspace .zyraz-admin-muted{opacity:.72;font-size:.82rem}
 #zyrazAdminWorkspace .zyraz-admin-error{color:#ffb7b7}
 #zyrazAdminWorkspace [data-admin-workspace-tab]{border:1px solid rgba(120,160,255,.25);border-radius:9px;padding:8px 10px;background:rgba(100,120,220,.15);color:#fff;margin:0 5px 8px 0}
+#zyrazAdminWorkspace [data-admin-workspace-tab].is-active{background:linear-gradient(135deg,#087fba,#6552c8)!important;border-color:#78ddff!important;color:#fff!important;box-shadow:0 0 0 2px rgba(87,205,255,.22),0 0 16px rgba(66,178,255,.28);font-weight:900}
+#zyrazAdminWorkspace .zyraz-admin-copy-phone{display:inline-flex;align-items:center;justify-content:center;margin-top:6px;padding:5px 8px;border:1px solid rgba(75,205,255,.42);border-radius:7px;background:rgba(8,117,157,.22);color:#a9edff;font-size:.68rem;font-weight:800;cursor:pointer}
+#zyrazAdminWorkspace .zyraz-admin-copy-phone:hover{background:rgba(8,145,190,.4)}
+
 #zyrazAdminWorkspace .zyraz-admin-users-toolbar{display:flex;gap:8px;align-items:center;margin:10px 0;flex-wrap:wrap}
 #zyrazAdminWorkspace .zyraz-admin-users-toolbar input{flex:1;min-width:190px;padding:11px 12px;border-radius:10px;border:1px solid #64748b;background:#0e1426;color:#fff;font:inherit}
 #zyrazAdminWorkspace .zyraz-admin-users-toolbar button,#zyrazAdminWorkspace .zyraz-admin-users-pagination button{border:1px solid rgba(120,190,255,.4);border-radius:10px;padding:10px 12px;background:#174c68;color:#fff;font-weight:700}
@@ -4156,6 +4192,7 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
     <nav aria-label="Admin tools">
       <button type="button" data-admin-workspace-tab="users">👥 Users</button>
       <button type="button" data-admin-workspace-tab="referrals">🎁 Referral Management</button>
+      <button type="button" data-admin-workspace-tab="referred">👥 Referred Members</button>
       <button type="button" data-admin-workspace-tab="online">🟢 Online users</button>
       <button type="button" data-admin-workspace-tab="transactions">💳 M-Pesa deposit approvals</button>
       <button type="button" data-admin-workspace-tab="withdrawals">↗ Withdrawal requests</button>
@@ -4289,6 +4326,11 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
 
   async function loadAdminTab(tab) {
     if (!currentAdmin || !currentUser || !workspaceBody) return;
+    workspace.querySelectorAll('[data-admin-workspace-tab]').forEach(button => {
+      const active = button.dataset.adminWorkspaceTab === tab;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
     if (tab !== 'online') stopPresenceMonitor();
     if (tab === 'online') { renderOnlineUsers(); return; }
     const db = firebaseBridge.db;
@@ -4334,6 +4376,70 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
           });
         };
         search.addEventListener('input',render);workspaceBody.append(intro,search,summary,list);render();
+      } else if (tab === 'referred') {
+        workspaceTitle.textContent = '👥 Referred Members — Personal Invitation Links';
+        const data = await adminBackendRequest('/api/admin/referrals', null, 'GET');
+        const referrals = Array.isArray(data.referrals) ? data.referrals : [];
+        workspaceBody.replaceChildren();
+        const intro = document.createElement('p'); intro.className = 'zyraz-admin-muted';
+        intro.textContent = 'This list contains only members who joined through a verified personal invitation link. Members who joined through the official site link are not included.';
+        const search = document.createElement('input'); search.type = 'search';
+        search.placeholder = 'Search referrer or invited friend…';
+        search.style.cssText = 'width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid rgba(120,160,255,.35);margin:10px 0;background:rgba(20,30,55,.35);color:inherit';
+        const summary = document.createElement('p'); summary.className = 'zyraz-admin-muted';
+        const list = document.createElement('div');
+        const render = () => {
+          const q = search.value.trim().toLowerCase();
+          const grouped = new Map();
+          referrals.forEach(r => {
+            const key = String(r.referrerUid || ''); if (!key) return;
+            if (!grouped.has(key)) grouped.set(key, {referrer:r.referrer || {}, uid:key, friends:[]});
+            grouped.get(key).friends.push(r);
+          });
+          const rows = [...grouped.values()].filter(g => {
+            const inviter = g.referrer || {};
+            const text = [g.uid, inviter.fullName, inviter.username, inviter.email, inviter.phone,
+              ...g.friends.flatMap(r => { const f=r.invitee||{}; return [f.fullName,f.username,f.email,f.phone,r.inviteeUid]; })].join(' ').toLowerCase();
+            return text.includes(q);
+          });
+          const count = rows.reduce((sum,g) => sum + g.friends.length, 0);
+          summary.textContent = rows.length + ' referrer account(s) · ' + count + ' friend(s) joined through personal invitation links';
+          list.replaceChildren();
+          if (!rows.length) {
+            const empty = document.createElement('p'); empty.className = 'zyraz-admin-muted';
+            empty.textContent = q ? 'No matching referred members found.' : 'No confirmed personal-link referrals have been recorded yet.';
+            list.appendChild(empty); return;
+          }
+          rows.sort((a,b) => b.friends.length - a.friends.length).forEach(g => {
+            const card = document.createElement('section'); card.className = 'zyraz-admin-row';
+            const inviter = g.referrer || {};
+            const heading = document.createElement('strong');
+            heading.textContent = (inviter.fullName || inviter.username || 'Member') + ' · ' + g.friends.length + ' invited friend(s)';
+            const meta = document.createElement('div'); meta.className = 'zyraz-admin-muted';
+            meta.textContent = '@' + (inviter.username || '—') + ' · ' + (inviter.email || '') + ' · Phone: ' + (inviter.phone || 'Not recorded') + ' · UID: ' + g.uid;
+            card.append(heading, meta);
+            if (inviter.phone) {
+              const copyInviter = document.createElement('button'); copyInviter.type = 'button'; copyInviter.className = 'zyraz-admin-copy-phone';
+              copyInviter.textContent = 'Copy referrer number'; copyInviter.addEventListener('click', () => copyAdminPhoneNumber(inviter.phone, copyInviter)); card.appendChild(copyInviter);
+            }
+            g.friends.sort((a,b) => String(b.createdAt||'').localeCompare(String(a.createdAt||''))).forEach(r => {
+              const friend = r.invitee || {}; const detail = document.createElement('div');
+              detail.style.cssText = 'margin:9px 0 0 10px;padding:9px;border-left:2px solid rgba(0,191,255,.5)';
+              const name = document.createElement('strong');
+              name.textContent = (friend.fullName || friend.username || 'Invited friend') + (friend.username ? ' · @' + friend.username : '');
+              const info = document.createElement('div'); info.className = 'zyraz-admin-muted';
+              info.textContent = (friend.email || 'No email') + ' · Phone: ' + (friend.phone || 'Not recorded') + ' · Joined: ' + (r.createdAt ? new Date(r.createdAt).toLocaleDateString('en-KE') : 'Not recorded');
+              detail.append(name, info);
+              if (friend.phone) {
+                const copyFriend = document.createElement('button'); copyFriend.type = 'button'; copyFriend.className = 'zyraz-admin-copy-phone';
+                copyFriend.textContent = 'Copy friend number'; copyFriend.addEventListener('click', () => copyAdminPhoneNumber(friend.phone, copyFriend)); detail.appendChild(copyFriend);
+              }
+              card.appendChild(detail);
+            });
+            list.appendChild(card);
+          });
+        };
+        search.addEventListener('input', render); workspaceBody.append(intro, search, summary, list); render();
       } else if (tab === 'transactions') {
         workspaceTitle.textContent = '💳 Verified M-Pesa Deposits — Awaiting Approval';
         const data = await adminBackendRequest('/api/admin/deposits', null, 'GET');
@@ -4552,6 +4658,24 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
     return node;
   }
 
+  async function copyAdminPhoneNumber(phone, button) {
+    const value = String(phone || '').trim();
+    if (!value) return;
+    try {
+      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(value);
+      else {
+        const temporary = document.createElement('textarea');
+        temporary.value = value; temporary.style.position = 'fixed'; temporary.style.opacity = '0';
+        document.body.appendChild(temporary); temporary.select();
+        const copied = document.execCommand('copy'); temporary.remove();
+        if (!copied) throw new Error('Copy command was not available.');
+      }
+      const previous = button.textContent;
+      button.textContent = 'Copied ✓';
+      setTimeout(() => { if (button.isConnected) button.textContent = previous; }, 1400);
+    } catch (error) { window.alert('Could not copy this phone number. Please select and copy it manually.'); }
+  }
+
   function renderUserRows(filterText) {
     const list = document.getElementById('zyrazAdminUsersList');
     const summary = document.getElementById('zyrazAdminUsersSummary');
@@ -4591,7 +4715,15 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
         const item = document.createElement('div');
         const key = document.createElement('span'); key.textContent = label;
         const val = document.createElement('strong'); val.textContent = String(value);
-        item.append(key, val); details.appendChild(item);
+        item.append(key, val);
+        if (label === 'Phone' && u.phone) {
+          const copy = document.createElement('button');
+          copy.type = 'button'; copy.className = 'zyraz-admin-copy-phone'; copy.textContent = 'Copy number';
+          copy.setAttribute('aria-label', 'Copy phone number ' + String(u.phone));
+          copy.addEventListener('click', () => copyAdminPhoneNumber(u.phone, copy));
+          item.appendChild(copy);
+        }
+        details.appendChild(item);
       });
       card.appendChild(details);
 
