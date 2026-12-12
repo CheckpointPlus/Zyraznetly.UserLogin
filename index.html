@@ -1619,9 +1619,13 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
         const welcomeHeader = document.getElementById('welcomeHeader');
         if(welcomeHeader) welcomeHeader.textContent = `Hi👋, ${username} welcome back`;
 
-        showPopup('Log in successful');
         loginPage.style.display = 'none';
         welcomePage.style.display = 'block';
+        // Show the success toast only after the verified-login screen transition
+        // has been applied, so it is visible above the welcome/dashboard UI.
+        requestAnimationFrame(() => {
+          showPopup('Log in successful', 7000);
+        });
         setTimeout(() => {
           welcomePage.classList.add('fade-out');
           dashboardPage.style.display = 'block';
