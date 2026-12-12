@@ -1342,7 +1342,7 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
     function showPopup(message, duration = 5000) {
       if(popupTimeout) clearTimeout(popupTimeout);
       if(!popup || !popupText) return;
-      const safeDuration = Math.max(900, Number(duration) || 5000);
+     const safeDuration = 6000;
       popupText.textContent = String(message == null ? '' : message);
       popup.style.setProperty('--popup-duration', safeDuration + 'ms');
       popup.classList.remove('show');
