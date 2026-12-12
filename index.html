@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ZyrazNet+ Checkpoint</title>
-  <style>*{box-sizing:border-box;margin:0;padding:0;font-family:'Poppins',sans-serif;}html,body{height:100%;}body{background:linear-gradient(to bottom,#6a5acd,#00bfff);min-height:100vh;display:flex;align-items:center;justify-content:center;transition:background 0.5s;}.container{background:#fff;padding:1.5rem 2rem;border-radius:20px;box-shadow:0 0 20px rgba(0,0,0,0.15);width:320px;max-width:92%;text-align:center;transition:background 0.5s,color 0.5s;position:relative;z-index:5;}body.dark .container{background:#1e1e2f;color:#fff;}h2{margin-bottom:1rem;font-weight:600;font-size:1.25rem;}p{margin:0.5rem 0;}input[type="text"],input[type="email"],input[type="password"]{width:100%;padding:0.6rem;margin:0.35rem 0;border:1px solid #ccc;border-radius:10px;outline:none;transition:0.2s ease-in-out;font-size:0.95rem;}input:focus{border-color:#6a5acd;box-shadow:0 0 4px rgba(106,90,205,0.4);} .photo-upload{width:100%;display:flex;justify-content:center;align-items:center;margin:0.8rem 0;}.file-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;padding:1.2rem;border-radius:16px;background:linear-gradient(90deg,#6a5acd,#00bfff);color:white;font-weight:600;font-size:1rem;cursor:pointer;user-select:none;transition:all 0.2s ease;text-align:center;}.file-btn:hover{transform:scale(1.03);box-shadow:0 0 15px rgba(0,0,0,0.2);}.photo-icon{font-size:2rem;margin-bottom:0.4rem;}input[type="file"]{display:none;}label.checkbox{display:flex;align-items:center;gap:8px;font-size:0.95rem;cursor:pointer;user-select:none;margin:0.25rem 0;}input[type="checkbox"]{width:18px;height:18px;cursor:pointer;accent-color:#6a5acd;}.btn{width:100%;background:linear-gradient(to right,#6a5acd,#00bfff);border:none;color:white;padding:0.7rem;margin-top:0.8rem;border-radius:10px;cursor:pointer;font-weight:600;transition:0.2s ease;}.btn:hover{transform:scale(1.03);}.toggle-link{color:#6a5acd;cursor:pointer;margin-top:0.8rem;display:block;font-size:0.9rem;}.dark-toggle{position:absolute;top:10px;right:10px;cursor:pointer;font-size:1rem;} #welcomePage{display:none;text-align:center;opacity:1;transform:scale(1);transition:opacity 1s ease,transform 1s ease;}#welcomePage.fade-out{opacity:0;transform:scale(0.92);}#dashboardPage{display:none;text-align:center;opacity:0;transition:opacity 1s ease;}#dashboardPage.fade-in{opacity:1;}#welcomePage img{width:100px;height:100px;border-radius:50%;object-fit:cover;margin-bottom:1rem;border:2px solid #6a5acd;animation:glow 3s infinite alternate;}@keyframes glow{from{box-shadow:0 0 5px #6a5acd;}to{box-shadow:0 0 15px #00bfff;}}.welcome-header,.welcome-text{font-size:1.1rem;font-weight:bold;color:black;}body.dark .welcome-header,body.dark .welcome-text{color:white;}.email-box{margin-top:1rem;padding:0.5rem 1rem;border:1px solid #6a5acd;border-radius:15px;display:inline-block;background:rgba(255,255,255,0.2);box-shadow:0 0 10px rgba(106,90,205,0.4);animation:subtleGlow 4s infinite alternate;}@keyframes subtleGlow{from{box-shadow:0 0 5px #6a5acd;}to{box-shadow:0 0 15px #00bfff;}} .proceed-wrap{display:inline-block;position:relative;border-radius:14px;padding:4px;}.proceed-wrap .proceed-btn{display:inline-block;border-radius:10px;padding:0.7rem 1.6rem;border:none;background:linear-gradient(to right,#6a5acd,#00bfff);color:#fff;font-weight:700;cursor:pointer;z-index:2;position:relative;animation:dancePulse 4s ease-in-out infinite;} .proceed-wrap::before{content:"";position:absolute;inset:-4px;border-radius:16px;z-index:1;background:conic-gradient(#6a5acd,#ff77d6,#00bfff,#6a5acd);filter:blur(6px) saturate(130%);opacity:0.9;transform:rotate(0deg);animation:spinBorder 6s linear infinite;pointer-events:none;mix-blend-mode:screen;} .proceed-wrap::after{content:"";position:absolute;inset:2px;border-radius:12px;background:transparent;z-index:3;pointer-events:none;box-shadow:none;}@keyframes spinBorder{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}.popup{position:fixed!important;top:18px!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translateX(-50%) scale(.96);width:max-content;max-width:min(92vw,520px);text-align:center;background:#00c851;color:#fff;padding:13px 20px;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.32);font-weight:700;opacity:0;visibility:hidden;transition:opacity .28s ease,transform .28s ease,visibility .28s ease;z-index:2147483647!important;pointer-events:none;}.popup.show{opacity:1;visibility:visible;transform:translateX(-50%) scale(1);pointer-events:none;} .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.45);backdrop-filter:blur(2px);opacity:0;transition:opacity 0.2s ease;z-index:9998;display:none;}.modal-backdrop.show{display:block;opacity:1;} #resetPage{display:none;} .profile-summary{margin-bottom:0.6rem;}.profile-summary img{display:block;margin:0 auto 0.5rem;}.stats-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:0.6rem;margin:0.8rem 0;}.stat-card{background:linear-gradient(90deg,#6a5acd,#00bfff);color:white;padding:0.7rem;border-radius:12px;font-weight:600;box-shadow:0 0 10px rgba(0,0,0,0.1);text-align:left;}.stat-card.center{text-align:center;cursor:pointer;}.stat-title{font-size:0.85rem;opacity:0.95;}.stat-value{font-size:1.05rem;margin-top:0.2rem;}.activity-list{max-height:110px;overflow-y:auto;margin:0.8rem 0;text-align:left;font-size:0.9rem;padding-right:6px;}.activity-item{margin-bottom:0.5rem;border-left:3px solid #6a5acd;padding-left:0.5rem;}canvas{width:100%;height:120px;margin-top:0.6rem;border-radius:10px;display:block;}.quick-links{margin-top:0.7rem;display:flex;flex-direction:column;gap:0.4rem;align-items:center;} #settingsModal{position:fixed;z-index:10010;pointer-events:auto;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.88);background:#fff;color:#000;padding:1.1rem 1.2rem;border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,0.35);display:none;z-index:9999;width:320px;text-align:left;}body.dark #settingsModal{background:#1e1e2f;color:#fff;}#settingsModal.show{display:block;transform:translate(-50%,-50%) scale(1);transition:0.25s ease;} #profileModal{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.88);background:#fff;color:#000;padding:1.1rem 1.2rem;border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,0.35);display:none;z-index:9999;width:320px;text-align:left;}body.dark #profileModal{background:#1e1e2f;color:#fff;}#profileModal.show{display:block;transform:translate(-50%,-50%) scale(1);transition:0.25s ease;} #accountModal{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.88);background:#fff;color:#000;padding:1.1rem 1.2rem;border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,0.35);display:none;z-index:9999;width:340px;max-height:86vh;overflow-y:auto;text-align:left;}body.dark #accountModal{background:#1e1e2f;color:#fff;}#accountModal.show{display:block;transform:translate(-50%,-50%) scale(1);transition:0.25s ease;} #accountModal .logout-fab{position:absolute;right:14px;bottom:14px;background:#ff4444;color:white;border:none;padding:10px 12px;border-radius:999px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,0.2);cursor:pointer;z-index:10001;}body.dark #accountModal .logout-fab{box-shadow:0 6px 18px rgba(0,0,0,0.6);} #logoutConfirm{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.92);width:320px;background:#fff;padding:16px;border-radius:12px;z-index:10002;display:none;box-shadow:0 12px 36px rgba(0,0,0,0.28);}body.dark #logoutConfirm{background:#1e1e2f;color:#fff;}#logoutConfirm.show{display:block;transform:translate(-50%,-50%) scale(1);transition:all .18s ease;} .back-btn{position:absolute;left:12px;top:12px;background:rgba(255,255,255,0.95);padding:6px 8px;border-radius:10px;font-weight:700;cursor:pointer;z-index:6;box-shadow:0 6px 16px rgba(0,0,0,0.08);}body.dark .back-btn{background:rgba(30,30,47,0.9);color:#fff;} @media (max-width:420px){.container{width:92%;padding:1rem 1rem;}#settingsModal,#profileModal,#accountModal{width:92%;}} .center{text-align:center;}.muted{opacity:0.8;font-size:0.9rem;}@keyframes dancePulse{0%{transform:scale(1) rotate(0deg);box-shadow:0 0 10px rgba(106,90,205,0.4);}20%{transform:scale(1.05) rotate(1deg);box-shadow:0 0 15px rgba(0,191,255,0.5);}40%{transform:scale(0.98) rotate(-1deg);box-shadow:0 0 18px rgba(106,90,205,0.6);}60%{transform:scale(1.03) rotate(1deg);box-shadow:0 0 12px rgba(0,191,255,0.4);}80%{transform:scale(1.02) rotate(-1deg);box-shadow:0 0 16px rgba(106,90,205,0.5);}100%{transform:scale(1) rotate(0deg);box-shadow:0 0 10px rgba(0,191,255,0.3);}} .petal{position:fixed;font-size:28px;opacity:0.95;transform-origin:center;pointer-events:none;z-index:100000;will-change:transform,opacity;filter:drop-shadow(0 6px 10px rgba(0,0,0,0.2));user-select:none;}.petal.big{font-size:42px;}.petal.small{font-size:20px;}@keyframes petalBurst{0%{transform:translate(-50%,-50%) scale(0) rotate(0deg);opacity:0;}20%{transform:translate(-50%,-50%) scale(1.1) rotate(10deg);opacity:1;}80%{transform:translate(-50%,-50%) translate(var(--dx),var(--dy)) scale(0.8) rotate(var(--r));opacity:0.7;}100%{transform:translate(-50%,-50%) translate(var(--dx),var(--dy)) scale(0.7) rotate(var(--r));opacity:0;}}
+  <style>*{box-sizing:border-box;margin:0;padding:0;font-family:'Poppins',sans-serif;}html,body{height:100%;}body{background:linear-gradient(to bottom,#6a5acd,#00bfff);min-height:100vh;display:flex;align-items:center;justify-content:center;transition:background 0.5s;}.container{background:#fff;padding:1.5rem 2rem;border-radius:20px;box-shadow:0 0 20px rgba(0,0,0,0.15);width:320px;max-width:92%;text-align:center;transition:background 0.5s,color 0.5s;position:relative;z-index:5;}body.dark .container{background:#1e1e2f;color:#fff;}h2{margin-bottom:1rem;font-weight:600;font-size:1.25rem;}p{margin:0.5rem 0;}input[type="text"],input[type="email"],input[type="password"]{width:100%;padding:0.6rem;margin:0.35rem 0;border:1px solid #ccc;border-radius:10px;outline:none;transition:0.2s ease-in-out;font-size:0.95rem;}input:focus{border-color:#6a5acd;box-shadow:0 0 4px rgba(106,90,205,0.4);} .photo-upload{width:100%;display:flex;justify-content:center;align-items:center;margin:0.8rem 0;}.file-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;padding:1.2rem;border-radius:16px;background:linear-gradient(90deg,#6a5acd,#00bfff);color:white;font-weight:600;font-size:1rem;cursor:pointer;user-select:none;transition:all 0.2s ease;text-align:center;}.file-btn:hover{transform:scale(1.03);box-shadow:0 0 15px rgba(0,0,0,0.2);}.photo-icon{font-size:2rem;margin-bottom:0.4rem;}input[type="file"]{display:none;}label.checkbox{display:flex;align-items:center;gap:8px;font-size:0.95rem;cursor:pointer;user-select:none;margin:0.25rem 0;}input[type="checkbox"]{width:18px;height:18px;cursor:pointer;accent-color:#6a5acd;}.btn{width:100%;background:linear-gradient(to right,#6a5acd,#00bfff);border:none;color:white;padding:0.7rem;margin-top:0.8rem;border-radius:10px;cursor:pointer;font-weight:600;transition:0.2s ease;}.btn:hover{transform:scale(1.03);}.toggle-link{color:#6a5acd;cursor:pointer;margin-top:0.8rem;display:block;font-size:0.9rem;}.dark-toggle{position:absolute;top:10px;right:10px;cursor:pointer;font-size:1rem;} #welcomePage{display:none;text-align:center;opacity:1;transform:scale(1);transition:opacity 1s ease,transform 1s ease;}#welcomePage.fade-out{opacity:0;transform:scale(0.92);}#dashboardPage{display:none;text-align:center;opacity:0;transition:opacity 1s ease;}#dashboardPage.fade-in{opacity:1;}#welcomePage img{width:100px;height:100px;border-radius:50%;object-fit:cover;margin-bottom:1rem;border:2px solid #6a5acd;animation:glow 3s infinite alternate;}@keyframes glow{from{box-shadow:0 0 5px #6a5acd;}to{box-shadow:0 0 15px #00bfff;}}.welcome-header,.welcome-text{font-size:1.1rem;font-weight:bold;color:black;}body.dark .welcome-header,body.dark .welcome-text{color:white;}.email-box{margin-top:1rem;padding:0.5rem 1rem;border:1px solid #6a5acd;border-radius:15px;display:inline-block;background:rgba(255,255,255,0.2);box-shadow:0 0 10px rgba(106,90,205,0.4);animation:subtleGlow 4s infinite alternate;}@keyframes subtleGlow{from{box-shadow:0 0 5px #6a5acd;}to{box-shadow:0 0 15px #00bfff;}} .proceed-wrap{display:inline-block;position:relative;border-radius:14px;padding:4px;}.proceed-wrap .proceed-btn{display:inline-block;border-radius:10px;padding:0.7rem 1.6rem;border:none;background:linear-gradient(to right,#6a5acd,#00bfff);color:#fff;font-weight:700;cursor:pointer;z-index:2;position:relative;animation:dancePulse 4s ease-in-out infinite;} .proceed-wrap::before{content:"";position:absolute;inset:-4px;border-radius:16px;z-index:1;background:conic-gradient(#6a5acd,#ff77d6,#00bfff,#6a5acd);filter:blur(6px) saturate(130%);opacity:0.9;transform:rotate(0deg);animation:spinBorder 6s linear infinite;pointer-events:none;mix-blend-mode:screen;} .proceed-wrap::after{content:"";position:absolute;inset:2px;border-radius:12px;background:transparent;z-index:3;pointer-events:none;box-shadow:none;}@keyframes spinBorder{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}.popup{position:fixed!important;top:18px!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translateX(-50%) translateY(-8px) scale(.98);width:max-content;max-width:min(92vw,520px);text-align:center;background:linear-gradient(135deg,#10251f,#123b2d);color:#fff;padding:13px 20px 17px;border:1px solid rgba(67,220,151,.48);border-radius:14px;box-shadow:0 10px 34px rgba(0,0,0,.38),0 0 22px rgba(0,200,120,.12);font-weight:700;opacity:0;visibility:hidden;overflow:hidden;transition:opacity .24s ease,transform .24s ease,visibility .24s ease;z-index:2147483647!important;pointer-events:none;}.popup.show{opacity:1;visibility:visible;transform:translateX(-50%) translateY(0) scale(1);pointer-events:none;}.popup-message{display:flex;align-items:center;justify-content:center;gap:9px;line-height:1.35;}.popup-check{display:inline-flex;align-items:center;justify-content:center;flex:0 0 24px;width:24px;height:24px;border-radius:50%;background:#12bd83;color:#fff;font-size:16px;font-weight:900;}.popup-progress{position:absolute;left:0;bottom:0;height:4px;width:100%;background:rgba(255,255,255,.16);transform:scaleX(0);transform-origin:left center;}.popup.show .popup-progress{animation:popupCountdown var(--popup-duration,5s) linear forwards;}@keyframes popupCountdown{from{transform:scaleX(1)}to{transform:scaleX(0)}} .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.45);backdrop-filter:blur(2px);opacity:0;transition:opacity 0.2s ease;z-index:9998;display:none;}.modal-backdrop.show{display:block;opacity:1;} #resetPage{display:none;} .profile-summary{margin-bottom:0.6rem;}.profile-summary img{display:block;margin:0 auto 0.5rem;}.stats-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:0.6rem;margin:0.8rem 0;}.stat-card{background:linear-gradient(90deg,#6a5acd,#00bfff);color:white;padding:0.7rem;border-radius:12px;font-weight:600;box-shadow:0 0 10px rgba(0,0,0,0.1);text-align:left;}.stat-card.center{text-align:center;cursor:pointer;}.stat-title{font-size:0.85rem;opacity:0.95;}.stat-value{font-size:1.05rem;margin-top:0.2rem;}.activity-list{max-height:110px;overflow-y:auto;margin:0.8rem 0;text-align:left;font-size:0.9rem;padding-right:6px;}.activity-item{margin-bottom:0.5rem;border-left:3px solid #6a5acd;padding-left:0.5rem;}canvas{width:100%;height:120px;margin-top:0.6rem;border-radius:10px;display:block;}.quick-links{margin-top:0.7rem;display:flex;flex-direction:column;gap:0.4rem;align-items:center;} #settingsModal{position:fixed;z-index:10010;pointer-events:auto;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.88);background:#fff;color:#000;padding:1.1rem 1.2rem;border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,0.35);display:none;z-index:9999;width:320px;text-align:left;}body.dark #settingsModal{background:#1e1e2f;color:#fff;}#settingsModal.show{display:block;transform:translate(-50%,-50%) scale(1);transition:0.25s ease;} #profileModal{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.88);background:#fff;color:#000;padding:1.1rem 1.2rem;border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,0.35);display:none;z-index:9999;width:320px;text-align:left;}body.dark #profileModal{background:#1e1e2f;color:#fff;}#profileModal.show{display:block;transform:translate(-50%,-50%) scale(1);transition:0.25s ease;} #accountModal{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.88);background:#fff;color:#000;padding:1.1rem 1.2rem;border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,0.35);display:none;z-index:9999;width:340px;max-height:86vh;overflow-y:auto;text-align:left;}body.dark #accountModal{background:#1e1e2f;color:#fff;}#accountModal.show{display:block;transform:translate(-50%,-50%) scale(1);transition:0.25s ease;} #accountModal .logout-fab{position:absolute;right:14px;bottom:14px;background:#ff4444;color:white;border:none;padding:10px 12px;border-radius:999px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,0.2);cursor:pointer;z-index:10001;}body.dark #accountModal .logout-fab{box-shadow:0 6px 18px rgba(0,0,0,0.6);} #logoutConfirm{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.92);width:320px;background:#fff;padding:16px;border-radius:12px;z-index:10002;display:none;box-shadow:0 12px 36px rgba(0,0,0,0.28);}body.dark #logoutConfirm{background:#1e1e2f;color:#fff;}#logoutConfirm.show{display:block;transform:translate(-50%,-50%) scale(1);transition:all .18s ease;} .back-btn{position:absolute;left:12px;top:12px;background:rgba(255,255,255,0.95);padding:6px 8px;border-radius:10px;font-weight:700;cursor:pointer;z-index:6;box-shadow:0 6px 16px rgba(0,0,0,0.08);}body.dark .back-btn{background:rgba(30,30,47,0.9);color:#fff;} @media (max-width:420px){.container{width:92%;padding:1rem 1rem;}#settingsModal,#profileModal,#accountModal{width:92%;}} .center{text-align:center;}.muted{opacity:0.8;font-size:0.9rem;}@keyframes dancePulse{0%{transform:scale(1) rotate(0deg);box-shadow:0 0 10px rgba(106,90,205,0.4);}20%{transform:scale(1.05) rotate(1deg);box-shadow:0 0 15px rgba(0,191,255,0.5);}40%{transform:scale(0.98) rotate(-1deg);box-shadow:0 0 18px rgba(106,90,205,0.6);}60%{transform:scale(1.03) rotate(1deg);box-shadow:0 0 12px rgba(0,191,255,0.4);}80%{transform:scale(1.02) rotate(-1deg);box-shadow:0 0 16px rgba(106,90,205,0.5);}100%{transform:scale(1) rotate(0deg);box-shadow:0 0 10px rgba(0,191,255,0.3);}} .petal{position:fixed;font-size:28px;opacity:0.95;transform-origin:center;pointer-events:none;z-index:100000;will-change:transform,opacity;filter:drop-shadow(0 6px 10px rgba(0,0,0,0.2));user-select:none;}.petal.big{font-size:42px;}.petal.small{font-size:20px;}@keyframes petalBurst{0%{transform:translate(-50%,-50%) scale(0) rotate(0deg);opacity:0;}20%{transform:translate(-50%,-50%) scale(1.1) rotate(10deg);opacity:1;}80%{transform:translate(-50%,-50%) translate(var(--dx),var(--dy)) scale(0.8) rotate(var(--r));opacity:0.7;}100%{transform:translate(-50%,-50%) translate(var(--dx),var(--dy)) scale(0.7) rotate(var(--r));opacity:0;}}
 /* ===== PERFORMANCE + CHECKPOINT GUIDANCE ===== */
 .performance-card{cursor:pointer;position:relative;overflow:hidden;transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease;outline:none;touch-action:manipulation;}
 .performance-card:hover,.performance-card:focus-visible{transform:translateY(-2px);box-shadow:0 8px 22px rgba(106,90,205,.16);border-color:rgba(0,191,255,.35);}
@@ -696,7 +696,7 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
 
 </head>
 <body>
-  <div class="popup" id="popup" role="status" aria-live="polite">✅ <span id="popupText">Action completed</span></div>
+  <div class="popup" id="popup" role="status" aria-live="polite"><span class="popup-message"><span class="popup-check" aria-hidden="true">✓</span><span id="popupText">Action completed</span></span><span class="popup-progress" aria-hidden="true"></span></div>
   <div id="petalContainer" aria-hidden="true"></div>
   <!-- BACKDROP (for modals) -->
   <div id="modalBackdrop" class="modal-backdrop" aria-hidden="true"></div>
@@ -1341,13 +1341,25 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
     let popupTimeout = null;
     function showPopup(message, duration = 5000) {
       if(popupTimeout) clearTimeout(popupTimeout);
-      popupText.textContent = message;
+      if(!popup || !popupText) return;
+      const safeDuration = Math.max(900, Number(duration) || 5000);
+      popupText.textContent = String(message == null ? '' : message);
+      popup.style.setProperty('--popup-duration', safeDuration + 'ms');
+      popup.classList.remove('show');
+      // Restart the countdown animation every time a notification is displayed.
+      void popup.offsetWidth;
       popup.classList.add('show');
       popupTimeout = setTimeout(() => {
         popup.classList.remove('show');
         popupTimeout = null;
-      }, duration);
+      }, safeDuration);
     }
+    // Convert the site's native alert dialogs into the same timed toast.
+    // confirm() and prompt() are intentionally left unchanged.
+    window.alert = function(message) {
+      showPopup(String(message == null ? '' : message), 5000);
+    };
+    window.showZyrazToast = showPopup;
 
     // Show/hide password toggles safety
     const password = document.getElementById('password');
@@ -1965,6 +1977,15 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
       const phone = localStorage.getItem('savedPhone') || 'N/A';
       const accountFullName = document.getElementById('accountFullName');
       if(accountFullName) accountFullName.textContent = fullName || username;
+      const displayName = document.getElementById('accountProfileDisplayName');
+      const displayUsername = document.getElementById('accountProfileDisplayUsername');
+      const displayEmail = document.getElementById('accountProfileDisplayEmail');
+      if(displayName) displayName.textContent = fullName || username;
+      if(displayUsername) displayUsername.textContent = '@' + username;
+      if(displayEmail) displayEmail.textContent = email;
+      const accountProfileImage = document.getElementById('accountProfileImage');
+      const savedPhoto = localStorage.getItem('userPhoto');
+      if(accountProfileImage && savedPhoto) accountProfileImage.src = savedPhoto;
       if(accountUsername) accountUsername.textContent = username;
       if(accountEmail) accountEmail.textContent = email;
       if(accountPhone) accountPhone.textContent = phone;
@@ -2008,52 +2029,128 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
 
     if(accountModal) accountModal.addEventListener('click', (ev) => { ev.stopPropagation(); });
 
-    // Edit: convert spans to inputs
+    // Edit: turn the actual Account profile fields into inputs.
+    // The previous handler targeted a non-existent #accountFullName element,
+    // which caused the Edit button to stop before opening the editor.
     if(accountEditBtn) accountEditBtn.addEventListener('click', (ev) => {
+      ev.preventDefault();
       ev.stopPropagation();
-      const curName = document.getElementById('accountFullName')?.textContent || '';
-      const curUser = accountUsername.textContent || '';
-      const curEmail = accountEmail.textContent || '';
-      const curPhone = accountPhone.textContent || '';
-      document.getElementById('accountFullName').innerHTML = `<input id="accountFullNameInput" type="text" value="${curName.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}" style="width:100%;padding:6px;border-radius:8px;border:1px solid #ccc;">`;
-      accountUsername.innerHTML = `<input id="accountUsernameInput" type="text" value="${curUser.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}" style="width:100%;padding:6px;border-radius:8px;border:1px solid #ccc;">`;
-      accountEmail.innerHTML = `<input id="accountEmailInput" type="email" value="${curEmail.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}" style="width:100%;padding:6px;border-radius:8px;border:1px solid #ccc;">`;
-      accountPhone.innerHTML = `<input id="accountPhoneInput" type="text" value="${curPhone}" style="width:100%;padding:6px;border-radius:8px;border:1px solid #ccc;">`;
+      const nameEl = document.getElementById('accountProfileDisplayName');
+      const usernameEl = document.getElementById('accountUsername');
+      const emailEl = document.getElementById('accountEmail');
+      const phoneEl = document.getElementById('accountPhone');
+      if(!nameEl || !usernameEl || !emailEl || !phoneEl || !accountSaveRow || !accountSaveBtn) {
+        showPopup('The account editor could not be opened. Please refresh and try again.', 3200);
+        return;
+      }
+      const escapeValue = value => String(value || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      const fullName = nameEl.textContent.trim();
+      const username = usernameEl.textContent.trim();
+      const email = emailEl.textContent.trim();
+      const phone = phoneEl.textContent.trim();
+      nameEl.innerHTML = `<input id="accountFullNameInput" type="text" autocomplete="name" value="${escapeValue(fullName)}" aria-label="Full name" style="width:100%;box-sizing:border-box;padding:7px;border-radius:8px;border:1px solid #36b9df;background:#101a2d;color:inherit;">`;
+      usernameEl.innerHTML = `<input id="accountUsernameInput" type="text" autocomplete="username" value="${escapeValue(username)}" aria-label="Username" style="width:100%;box-sizing:border-box;padding:7px;border-radius:8px;border:1px solid #36b9df;background:#101a2d;color:inherit;">`;
+      emailEl.innerHTML = `<input id="accountEmailInput" type="email" autocomplete="email" value="${escapeValue(email)}" aria-label="Email address" style="width:100%;box-sizing:border-box;padding:7px;border-radius:8px;border:1px solid #36b9df;background:#101a2d;color:inherit;">`;
+      // Phone numbers are protected by the site's unique-phone registry.
+      // Keep this field visible but read-only until a verified phone-change flow is provided.
+      phoneEl.innerHTML = `<input id="accountPhoneInput" type="text" value="${escapeValue(phone)}" aria-label="Registered phone number" readonly title="Contact support to change your registered phone number" style="width:100%;box-sizing:border-box;padding:7px;border-radius:8px;border:1px solid #52647a;background:rgba(90,110,135,.16);color:inherit;cursor:not-allowed;">`;
       accountSaveRow.style.display = 'block';
       accountEditBtn.style.display = 'none';
+      document.getElementById('accountFullNameInput')?.focus();
     });
 
-    // Save: store changes and update UI
-    if(accountSaveBtn) accountSaveBtn.addEventListener('click', (ev) => {
+    // Save the edited profile to Firebase Auth and Firestore, then refresh all account labels.
+    if(accountSaveBtn) accountSaveBtn.addEventListener('click', async (ev) => {
+      ev.preventDefault();
       ev.stopPropagation();
       const nameInput = document.getElementById('accountFullNameInput');
       const userInput = document.getElementById('accountUsernameInput');
       const emailInput = document.getElementById('accountEmailInput');
       const phoneInput = document.getElementById('accountPhoneInput');
-      const newName = nameInput ? nameInput.value.trim() : (document.getElementById('accountFullName').textContent || '');
-      const newUser = userInput ? userInput.value.trim() : (accountUsername.textContent || '');
-      const newEmail = emailInput ? emailInput.value.trim() : (accountEmail.textContent || '');
-      const newPhone = phoneInput ? phoneInput.value.trim() : (accountPhone.textContent || '');
-      if(!newName || !newUser || !newEmail){showPopup('Please enter your name, username and email.',2600);return;}
-      localStorage.setItem('savedFullName', newName);
-      localStorage.setItem('savedUsername', newUser);
-      localStorage.setItem('savedEmail', newEmail);
-      localStorage.setItem('savedPhone', newPhone);
-      // update display
-      document.getElementById('accountFullName').textContent = newName;
-      accountUsername.textContent = newUser;
-      accountEmail.textContent = newEmail;
-      accountPhone.textContent = newPhone;
-      // update other places
-      const dashEmail = document.getElementById('dashEmail'); if(dashEmail) dashEmail.textContent = newEmail;
-      const dashName = document.getElementById('dashName'); if(dashName) dashName.textContent = newName;
-      const dashIntroName = document.getElementById('dashIntroName'); if(dashIntroName) dashIntroName.textContent = newUser;
-      const profileModalName = document.getElementById('profileModalName'); if(profileModalName) profileModalName.textContent = newName;
-      const profileModalUsername = document.getElementById('profileModalUsername'); if(profileModalUsername) profileModalUsername.textContent = newUser;
-      const profileModalEmail = document.getElementById('profileModalEmail'); if(profileModalEmail) profileModalEmail.textContent = newEmail;
-      accountSaveRow.style.display = 'none';
-      accountEditBtn.style.display = 'inline-block';
-      showPopup('✅ Account updated!', 2000);
+      const newName = (nameInput?.value || '').trim();
+      const newUser = (userInput?.value || '').trim();
+      const newEmail = (emailInput?.value || '').trim().toLowerCase();
+      const newPhone = (phoneInput?.value || accountPhone?.textContent || '').trim();
+      if(!newName || !newUser || !newEmail) {
+        showPopup('Please enter your full name, username and email.', 2800);
+        return;
+      }
+      if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(newEmail)) {
+        showPopup('Please enter a valid email address.', 2600);
+        return;
+      }
+      const firebase = window.zyrazFirebase;
+      const authUser = firebase?.auth?.currentUser;
+      const db = firebase?.db;
+      if(!authUser || !db) {
+        showPopup('Your account session is not ready. Please sign in again and retry.', 3200);
+        return;
+      }
+      const oldLabel = accountSaveBtn.textContent;
+      const originalAuthEmail = String(authUser.email || '').toLowerCase();
+      accountSaveBtn.disabled = true;
+      accountSaveBtn.textContent = 'Saving…';
+      try {
+        if(newEmail !== originalAuthEmail) {
+          if(typeof authUser.updateEmail !== 'function') {
+            throw new Error('Email changes are not available in this session. Please sign in again or contact support.');
+          }
+          await authUser.updateEmail(newEmail);
+          if(typeof authUser.sendEmailVerification === 'function') {
+            await authUser.sendEmailVerification();
+          }
+        }
+        if(typeof authUser.updateProfile === 'function' && authUser.displayName !== newName) {
+          await authUser.updateProfile({displayName:newName});
+        }
+        await db.collection('users').doc(authUser.uid).set({
+          uid: authUser.uid,
+          fullName: newName,
+          username: newUser,
+          email: newEmail,
+          phone: newPhone,
+          updatedAt: (window.firebase && window.firebase.firestore && window.firebase.firestore.FieldValue)
+            ? window.firebase.firestore.FieldValue.serverTimestamp() : new Date()
+        }, {merge:true});
+
+        localStorage.setItem('savedFullName', newName);
+        localStorage.setItem('savedUsername', newUser);
+        localStorage.setItem('savedEmail', newEmail);
+        localStorage.setItem('savedPhone', newPhone);
+
+        const updates = {
+          accountProfileDisplayName:newName,
+          accountProfileDisplayUsername:'@' + newUser,
+          accountProfileDisplayEmail:newEmail,
+          accountUsername:newUser,
+          accountEmail:newEmail,
+          accountPhone:newPhone,
+          dashName:newName,
+          dashEmail:newEmail,
+          dashIntroName:newUser,
+          profileModalName:newName,
+          profileModalUsername:newUser,
+          profileModalEmail:newEmail
+        };
+        Object.entries(updates).forEach(([id,value]) => {
+          const el = document.getElementById(id);
+          if(el) el.textContent = value;
+        });
+        accountSaveRow.style.display = 'none';
+        accountEditBtn.style.display = 'inline-block';
+        showPopup(newEmail !== originalAuthEmail
+          ? 'Account details saved. Check your new email for verification.'
+          : '✅ Account details updated successfully!', 3200);
+      } catch(error) {
+        console.error('Account profile update failed:', error);
+        const message = error && error.code === 'auth/requires-recent-login'
+          ? 'For security, please sign out and sign in again before changing your email.'
+          : (error.message || 'Could not save your account details. Please try again.');
+        showPopup(message, 3800);
+      } finally {
+        accountSaveBtn.disabled = false;
+        accountSaveBtn.textContent = oldLabel;
+      }
     });
 
     // Change photo
@@ -2070,6 +2167,7 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
         // update UI
         const dashPhoto = document.getElementById('dashPhoto'); if(dashPhoto) dashPhoto.src = e.target.result;
         const profileModalPhoto = document.getElementById('profileModalPhoto'); if(profileModalPhoto) profileModalPhoto.src = e.target.result;
+        const accountProfileImage = document.getElementById('accountProfileImage'); if(accountProfileImage) accountProfileImage.src = e.target.result;
         const userPhoto = document.getElementById('userPhoto'); if(userPhoto) userPhoto.src = e.target.result;
         showPopup('✅ Profile photo updated!', 2000);
       };
