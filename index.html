@@ -1521,8 +1521,8 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
         console.error('Firebase signup failed at step:', signupStep, err);
         const friendly = window.zyrazFirebase.authMessage(err);
         const isTimeout = err && err.code === 'zyraz/timeout';
-        alert('ACCOUNT CREATION UNSUCCESSFUL\\n\\nOops! We could not complete your registration. ' + friendly +
-          (isTimeout ? '\\n\\nPlease wait a moment before trying again. If you are unsure whether your account was created, try signing in with the same email address first.' : ''));
+        alert('ACCOUNT CREATION UNSUCCESSFUL\n\nOops! We could not complete your registration. ' + friendly +
+          (isTimeout ? '\n\nPlease wait a moment before trying again. If you are unsure whether your account was created, try signing in with the same email address first.' : ''));
       } finally {
         signupBtn.disabled = false;
         signupBtn.textContent = originalText;
