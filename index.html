@@ -1428,7 +1428,15 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
           body: JSON.stringify({phone})
         }), signupStep);
         const reserveData = await reserveResponse.json().catch(() => ({}));
-        if (!reserveResponse.ok) throw new Error(reserveData.error || 'This phone number cannot be used.');
+        if (!reserveResponse.ok) {
+          const reserveError = String(reserveData.error || 'This phone number cannot be used.');
+          if (reserveResponse.status === 409 && /already registered|already being used|currently being used/i.test(reserveError)) {
+            const duplicatePhoneError = new Error('That phone number has already been taken. Use another number to create your account.');
+            duplicatePhoneError.code = 'zyraz/phone-already-taken';
+            throw duplicatePhoneError;
+          }
+          throw new Error(reserveError);
+        }
         phoneReservation = reserveData;
         signupStep = 'Firebase Authentication account creation';
         const credential = await signupWithTimeout(
@@ -1522,10 +1530,15 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
           } catch (releaseError) { console.warn('Phone reservation will expire automatically:', releaseError); }
         }
         console.error('Firebase signup failed at step:', signupStep, err);
+        const isDuplicatePhone = err && err.code === 'zyraz/phone-already-taken';
         const friendly = window.zyrazFirebase.authMessage(err);
         const isTimeout = err && err.code === 'zyraz/timeout';
-        alert('ACCOUNT CREATION UNSUCCESSFUL\n\nOops! We could not complete your registration. ' + friendly +
-          (isTimeout ? '\n\nPlease wait a moment before trying again. If you are unsure whether your account was created, try signing in with the same email address first.' : ''));
+        if (isDuplicatePhone) {
+          alert('ACCOUNT CREATION UNSUCCESSFUL\n\nOops! That phone number has already been taken. Use another number to create your account.');
+        } else {
+          alert('ACCOUNT CREATION UNSUCCESSFUL\n\nOops! We could not complete your registration. ' + friendly +
+            (isTimeout ? '\n\nPlease wait a moment before trying again. If you are unsure whether your account was created, try signing in with the same email address first.' : ''));
+        }
       } finally {
         signupBtn.disabled = false;
         signupBtn.textContent = originalText;
