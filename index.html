@@ -1411,6 +1411,8 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
       let createdSignupUser = null;
 
       if(!name || !phone || !username || !email || !pass) { alert('Please fill all required fields, including your phone number.'); return; }
+      const phoneDigits = phone.replace(/\D/g, '');
+      if(phoneDigits.length < 10) { alert('Please enter valid phone number'); return; }
       if(!window.zyrazFirebase || !window.zyrazFirebase.auth || !window.zyrazFirebase.db) {
         alert('Oops! We could not start your registration right now. Please refresh the page and try again. If this continues, contact ZyrazNet Support.');
         return;
@@ -1551,6 +1553,10 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
       const email = (document.getElementById('loginUsername') || {}).value.trim().toLowerCase();
       const pass = (document.getElementById('loginPassword') || {}).value;
       if(!email || !pass) { alert('Enter your email address and password'); return; }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        alert("Oops! You're not connected to the internet.");
+        return;
+      }
       if(!window.zyrazFirebase || !window.zyrazFirebase.auth) {
         alert('Oops! Connection interrupted. We could not reach the sign-in service. Check your internet connection, refresh the page and try again.');
         return;
@@ -1670,7 +1676,12 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
         }, 3000);
       } catch(err) {
         console.error('Firebase login error:', err);
-        if (err && err.code === 'zyraz/login-timeout') {
+        const loginNetworkFailure =
+          (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+          (err && (err.code === 'auth/network-request-failed' || err.code === 'network-request-failed'));
+        if (loginNetworkFailure) {
+          alert("Oops! You're not connected to the internet.");
+        } else if (err && err.code === 'zyraz/login-timeout') {
           alert('WOOPS! SIGN-IN IS TAKING TOO LONG\n\nWe could not complete your sign-in right now. Please check your internet connection and try again. Your account and password have not been changed.');
         } else {
           alert(window.zyrazFirebase.authMessage(err));
@@ -5173,9 +5184,19 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
 
 
 <style id="checkpoint-requested-top-corner-fix">
-/* Round all four dashboard frame corners on phones and desktops. */
+/* Keep all four dashboard frame corners visibly rounded on phones and desktops. */
 body.dashboard-mode #dashboardPage {
-  border-radius: 22px !important;
+  border-radius: 24px !important;
+  background-clip: padding-box !important;
+  border: 1px solid rgba(105, 190, 255, 0.32) !important;
+}
+@media (max-width: 899px) {
+  body.dashboard-mode #dashboardPage {
+    width: calc(100vw - 18px) !important;
+    max-width: calc(100vw - 18px) !important;
+    margin: 7px 9px 10px !important;
+    border-radius: 24px !important;
+  }
 }
 </style>
 
