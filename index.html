@@ -1445,6 +1445,9 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
         }), signupStep);
         const claimData = await claimResponse.json().catch(() => ({}));
         if (!claimResponse.ok) throw new Error(claimData.error || 'We could not secure this phone number. Please contact support.');
+        // Keep the claimed number for the Firestore profile write.
+        // phoneReservation is cleared only to prevent releasing an already-claimed number.
+        const claimedPhone = claimData.phone || phoneReservation.phone;
         phoneReservation = null;
         let photoURL = 'https://via.placeholder.com/100';
 
@@ -1474,7 +1477,7 @@ body #zhAdminPanel [data-zh-action="task-archive"]{background:linear-gradient(11
         signupStep = 'Writing user profile to Firestore (check published rules and database status)';
         await signupWithTimeout(
           window.zyrazFirebase.db.collection('users').doc(user.uid).set({
-            uid:user.uid, fullName:name, username:username, email:email, phone:phoneReservation.phone,
+            uid:user.uid, fullName:name, username:username, email:email, phone:claimedPhone,
             photoURL:photoURL.startsWith('data:') ? '' : photoURL,
             walletBalance: 0,
             walletInitialized: false,
