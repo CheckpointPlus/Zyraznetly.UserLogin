@@ -3654,7 +3654,14 @@ body.dashboard-mode:not(.auth-light) #dashboardPage{background:rgba(20,25,43,.97
     referralLoadPromise=(async()=>{
       const el=$('accountReferralCode');if(el)el.textContent='Preparing your existing member invitation link…';
       const user=await waitForExistingMemberSession();
-      if(!user){if(el)el.textContent='Please log in to your existing Checkpoint account to access its personal invitation link.';return false;}
+      if(!user){
+        if(el)el.textContent='Please log in to your existing Checkpoint account to access its personal invitation link.';
+        // Do not leave a completed "no session yet" promise cached. The page
+        // can load before Firebase restores LOCAL persistence; later account
+        // visits must be allowed to retry with the restored signed-in user.
+        referralLoadPromise=null;
+        return false;
+      }
       try{
         const base=apiBase();if(!base)throw new Error('Referral service is not configured.');
         const token=await user.getIdToken();
@@ -5163,6 +5170,16 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
   }
 })();
 </script>
+
+
+<style id="checkpoint-requested-top-corner-fix">
+/* Round only the two upper corners of the existing dashboard frame. */
+@media (min-width: 900px) {
+  body.dashboard-mode #dashboardPage {
+    border-radius: 22px 22px 0 0 !important;
+  }
+}
+</style>
 
 </body>
 </html>
