@@ -5173,11 +5173,10 @@ html body #accountModal #checkpointWallet #walletTopUpBtn{
 
 
 <style id="checkpoint-requested-top-corner-fix">
-/* Round only the two upper corners of the existing dashboard frame. */
-@media (min-width: 900px) {
-  body.dashboard-mode #dashboardPage {
-    border-radius: 22px 22px 0 0 !important;
-  }
+/* Keep the two upper dashboard corners rounded on phones and desktops. */
+body.dashboard-mode #dashboardPage {
+  border-top-left-radius: 22px !important;
+  border-top-right-radius: 22px !important;
 }
 </style>
 
